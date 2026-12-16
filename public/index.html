@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Famparis">
+<meta name="theme-color" content="#f2f2f7">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<title>Presupuesto Famparis</title>
+<style>
+.fam { max-width: 440px; margin: 0 auto; padding: 20px 16px 0; font-family: var(--font-anthropic-sans); color: var(--color-fg); font-size: var(--cds-font-size-body); line-height: 1.35; }
+.fam, .fam * { box-sizing: border-box; }
+.fam p, .fam h1, .fam h2 { margin: 0; }
+.fam h1 { font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; margin: 2px 0 6px; }
+.fam h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-fg-muted); margin: 24px 4px 8px; }
+.eyebrow { color: var(--color-fg-muted); font-size: 14px; text-transform: capitalize; min-height: 1.35em; }
+.lead { color: var(--color-fg-muted); margin: 0 0 16px; }
+.lead b { color: var(--color-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 20px; padding: 16px; }
+.num { font-variant-numeric: tabular-nums; }
+.n0 { --c: var(--color-ok); }
+.n50 { --c: var(--color-warn); }
+.n75 { --c: color-mix(in srgb, var(--color-warn) 50%, var(--color-bad)); }
+.n100 { --c: var(--color-bad); }
+.hero .label { color: var(--color-fg-muted); font-size: 14px; }
+.hero .big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 56px; line-height: 1.05; letter-spacing: -0.02em; margin: 2px 0 12px; font-variant-numeric: tabular-nums; }
+.hero .pill-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; color: var(--color-fg-muted); font-size: 14px; }
+.bar { height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--color-fg) 10%, transparent); position: relative; overflow: hidden; min-height: 10px; }
+.bar i { display: block; height: 100%; width: var(--w, 0%); background: var(--c, var(--color-ok)); border-radius: inherit; }
+.bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--color-panel); }
+.bar b.t50 { left: 50%; } .bar b.t75 { left: 75%; }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; color: var(--c, var(--color-fg)); background: color-mix(in srgb, var(--c, var(--color-fg)) 14%, transparent); white-space: nowrap; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.tile { text-align: center; padding: 12px 6px; }
+.tile .v { font-family: var(--font-anthropic-serif); font-size: 32px; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums; }
+.tile .k { font-size: 12px; color: var(--color-fg-muted); margin-top: 4px; }
+.list { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 16px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; min-width: 0; }
+.row + .row { border-top: 1px solid var(--color-border-line); }
+.row .grow { flex: 1; min-width: 0; }
+.t1 { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t2 { font-size: 12.5px; color: var(--color-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amt { font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+.amt.in { color: var(--color-ok); }
+.amt.mute { color: var(--color-fg-muted); }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--color-ok)); flex: none; }
+.rowv { display: block; padding: 12px 14px; }
+.rowv + .rowv { border-top: 1px solid var(--color-border-line); }
+.rowv .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 7px; }
+.rowv .top .name { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowv .top .p { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--c); white-space: nowrap; }
+.rowv .sub { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; font-size: 12.5px; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+.chip { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--color-fg) 9%, transparent); color: var(--color-fg); margin-right: 4px; }
+.chip.pend { color: var(--color-warn); background: color-mix(in srgb, var(--color-warn) 16%, transparent); font-weight: 600; }
+.chip.esp { color: var(--color-fg-muted); }
+.chip.rev { color: var(--color-fg-muted); background: transparent; border: 1px dashed var(--color-border-line); }
+.catsel { font: inherit; font-size: 12.5px; max-width: 100%; margin: 3px 0 2px; padding: 2px 26px 2px 9px; border-radius: 99px; border: 1px solid var(--color-border-line); color: var(--color-fg); }
+.catsel.pend { color: var(--color-warn); border-color: var(--color-warn); font-weight: 600; }
+.catsel:disabled { opacity: 0.5; }
+.dh { font-size: 13px; font-weight: 600; color: var(--color-fg-muted); margin: 18px 4px 6px; text-transform: capitalize; }
+.seg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: color-mix(in srgb, var(--color-fg) 8%, transparent); margin: 6px 0 4px; }
+.seg button { flex: 1; border: 0; background: none; padding: 6px 8px; border-radius: 8px; font: inherit; font-size: 13px; color: var(--color-fg); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--color-bg); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.msg { padding: 16px; color: var(--color-fg-muted); text-align: center; }
+.gh { font-size: 13px; font-weight: 600; color: var(--color-fg-muted); margin: 20px 4px 6px; }
+.note { font-size: 12.5px; color: var(--color-fg-muted); margin: 8px 4px 0; }
+.tabbar { position: sticky; bottom: 0; margin: 28px -16px 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: repeat(3, 1fr); background: color-mix(in srgb, var(--color-bg) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--color-border-line); z-index: 5; }
+.tabbar button { background: none; border: 0; color: var(--color-fg-muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font: inherit; font-size: 11px; padding: 6px 0; cursor: pointer; border-radius: 12px; }
+.tabbar button[aria-selected="true"] { color: var(--color-fg); font-weight: 600; }
+.tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.foot { font-size: 12px; color: var(--color-fg-muted); text-align: center; margin: 16px 0 0; padding-bottom: 6px; }
+@media print {
+  .tabbar, .seg { display: none; }
+  .tab[hidden] { display: block !important; }
+  .tab { break-before: page; }
+  .tab:first-of-type { break-before: auto; }
+}
+
+:root { color-scheme: light dark; --color-fg:#1c1c1e; --color-fg-muted:#6b6b70; --color-bg:#f2f2f7; --color-panel:#ffffff; --color-border-line:#e0e0e6; --color-ok:#2f9e5b; --color-warn:#d99a00; --color-bad:#d93b3b; --font-anthropic-sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; --font-anthropic-serif:ui-serif,Georgia,serif; --cds-font-size-body:16px; }
+@media (prefers-color-scheme: dark) { :root { --color-fg:#f2f2f7; --color-fg-muted:#9a9aa2; --color-bg:#000000; --color-panel:#1c1c1e; --color-border-line:#2c2c2e; --color-ok:#42c77a; --color-warn:#f0b429; --color-bad:#ff5a5a; } }
+html, body { margin: 0; background: var(--color-bg); }
+body { -webkit-text-size-adjust: 100%; }
+.dash-select { appearance: none; -webkit-appearance: none; background-color: var(--color-bg); background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 13px) 55%, calc(100% - 8px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+select.dash-select#filtroMes { font: inherit; font-size: 15px; border: 1px solid var(--color-border-line); border-radius: 10px; padding: 5px 28px 5px 10px; color: var(--color-fg); }
+.login { max-width: 360px; margin: 18vh auto 0; padding: 0 20px; font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.login h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -0.02em; }
+.login p { color: var(--color-fg-muted); margin: 0 0 18px; }
+.login input { width: 100%; font: inherit; font-size: 17px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); margin-bottom: 10px; }
+.login button { width: 100%; font: inherit; font-size: 17px; font-weight: 600; padding: 12px; border-radius: 12px; border: 0; background: var(--color-fg); color: var(--color-bg); cursor: pointer; }
+.login .err { color: var(--color-bad); min-height: 1.4em; font-size: 14px; margin-top: 10px; }
+.vivo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-fg-muted); }
+.vivo i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-ok); }
+.vivo.off i { background: var(--color-bad); }
+</style>
+</head>
+<body>
+<div class="login" id="login" hidden>
+  <h1>Famparis</h1>
+  <p>Escribe la clave para ver el presupuesto.</p>
+  <form id="formLogin">
+    <input type="password" id="clave" autocomplete="current-password" placeholder="Clave" aria-label="Clave" required>
+    <button type="submit">Entrar</button>
+    <div class="err" id="loginErr" role="alert"></div>
+  </form>
+</div>
+
+<div class="fam" id="fam" hidden>
+  <header>
+    <p class="eyebrow" id="mesTxt">—</p>
+    <h1 id="titulo">Presupuesto Famparis</h1>
+    <select class="dash-select" id="filtroMes" aria-label="Mes que estás viendo" style="margin:2px 0 10px"></select>
+    <p class="lead">Llevas <b id="leadGastado">—</b> gastados de <b id="leadPres">—</b> presupuestados este mes.</p>
+  </header>
+
+  <section class="tab" id="metricas">
+    <div class="card hero" id="hero">
+      <p class="label">Consumido del presupuesto del mes</p>
+      <p class="big" id="heroPct">—</p>
+      <div class="bar" id="barTotal" role="img" aria-label="Avance del presupuesto total"></div>
+      <div class="pill-line"><span id="heroEstado">—</span><span>Alertas al 50, 75 y 100 %</span></div>
+    </div>
+
+    <h2>Alertas por ítem</h2>
+    <div class="tiles">
+      <div class="card tile n50"><div class="v" id="t50">—</div><div class="k">entre 50 y 75 %</div></div>
+      <div class="card tile n75"><div class="v" id="t75">—</div><div class="k">entre 75 y 100 %</div></div>
+      <div class="card tile n100"><div class="v" id="t100">—</div><div class="k">100 % o más</div></div>
+    </div>
+    <div class="list" style="margin-top:12px" id="listaAlertas"></div>
+
+    <h2>Saldos del mes</h2>
+    <div class="list">
+      <div class="row"><div class="grow">Disponible del presupuesto</div><div class="amt num" id="sDisp">—</div></div>
+      <div class="row"><div class="grow">Ingresos registrados</div><div class="amt num in" id="sIng">—</div></div>
+      <div class="row"><div class="grow">Efectivo retirado<div class="t2">No se cuenta en ningún ítem</div></div><div class="amt num" id="sEfe">—</div></div>
+      <div class="row"><div class="grow">Pagos a tarjetas<div class="t2">No suman al gasto: ya cuentan en cada compra</div></div><div class="amt num mute" id="sTar">—</div></div>
+      <div class="row"><div class="grow">Por clasificar<div class="t2"><span id="sSinN">—</span> movimientos sin ítem</div></div><div class="amt num" id="sSin">—</div></div>
+      <div class="row"><div class="grow">Clasificación provisional<div class="t2"><span id="sRevN">—</span> movimientos marcados «Revisar»</div></div></div>
+    </div>
+    <p class="note">Disponible = presupuesto de los ítems que se siguen menos lo ya clasificado. No son saldos bancarios.</p>
+
+    <h2>Por grupo</h2>
+    <div class="list" id="listaGrupos"></div>
+  </section>
+
+  <section class="tab" id="movimientos" hidden>
+    <h2 style="margin-top:8px">Movimientos</h2>
+    <div class="seg" id="segMov" role="group" aria-label="Filtrar movimientos">
+      <button type="button" data-f="todos" aria-pressed="true">Todos</button>
+      <button type="button" data-f="pend" aria-pressed="false">Por clasificar</button>
+      <button type="button" data-f="rev" aria-pressed="false">A revisar</button>
+    </div>
+    <p class="note" id="estadoGuardar" aria-live="polite"></p>
+    <div id="listaMov"></div>
+  </section>
+
+  <section class="tab" id="presupuestos" hidden>
+    <h2 style="margin-top:8px">Presupuestos</h2>
+    <div class="seg" id="segPres" role="group" aria-label="Filtrar presupuestos">
+      <button type="button" data-f="todos" aria-pressed="true">Todos</button>
+      <button type="button" data-f="alerta" aria-pressed="false">En alerta</button>
+    </div>
+    <div id="listaPres"></div>
+  </section>
+
+  <nav class="tabbar" aria-label="Secciones">
+    <button type="button" data-tab="metricas" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><path d="M7.5 15.5h.01M12 6.5v.01M16.5 15.5h.01"/></svg>Métricas</button>
+    <button type="button" data-tab="movimientos" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>Movimientos</button>
+    <button type="button" data-tab="presupuestos" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4 10h16M8 15h3"/></svg>Presupuestos</button>
+  </nav>
+  <p class="foot">Último movimiento: <span id="ultima">—</span> · <span class="vivo" id="vivo"><i></i><span id="vivoTxt">conectando…</span></span></p>
+</div>
+<script src="/calc.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

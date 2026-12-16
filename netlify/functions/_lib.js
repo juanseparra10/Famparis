@@ -1,0 +1,120 @@
+'use strict';
+const crypto = require('crypto');
+
+const MOV_ID = process.env.MOV_SHEET_ID || '1f52iUZs9tK6QzvZbtgm10Z_lvMCXOOIzDG0LeZVH9oU';
+const BUD_ID = process.env.BUDGET_SHEET_ID || '11V5eaRgw1JsZgDE0FC0E4QQ6J3t28AatC3md3iolziE';
+const BUD_TAB = 'Presupuesto famparis';
+const ESPECIALES = ['Ingreso', 'Efectivo', 'Pago tarjeta', 'Interno', 'Fuera del presupuesto'];
+const SEGUIR = [
+  ['Casa', ['Cuota Castropol', 'Aporte capital extra castropol', 'Administración Castropol', 'Empleada quincena 1', 'Empleada quincena 2', 'Prestaciones sociales Empleada', 'Epm (1132128)', 'Icloud familia', 'Internet', 'Mercado', 'Netflix', 'Celulares']],
+  ['Gastos variables', ['Fines de semana', 'Regalos', 'Salud', 'Compras Casa']],
+  ['Lilo', ['Comida Lilo', 'Peluquería Lilo']],
+  ['Miguel', ['Compras Miguel', 'Natación Miguel', 'Guarderia Miguel', 'Motilada Miguel']],
+  ['Financieros', ['Cuota de manejo TC Paula', 'Cuota de manejo Tdebito Paula', 'Cuota de manejo TC JS']],
+  ['Transporte', ['Gasolina', 'Lavada', 'Seguro carro', 'Taxis , parking y peajes']],
+  ['Personal JS', ['Carro a Paula', 'Entretenimiento JS', 'Almuerzos y otros JS', 'Motilada + Barba', 'Deporte JS']]
+];
+
+/* ---------- Sesión por contraseña (cookie firmada) ---------- */
+const COOKIE = 'fam_sesion';
+const DIAS = 30;
+function firma(texto) {
+  return crypto.createHmac('sha256', process.env.SESSION_SECRET || '').update(texto).digest('hex');
+}
+function iguales(a, b) {
+  const x = Buffer.from(String(a)); const y = Buffer.from(String(b));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+function crearCookie() {
+  const exp = String(Date.now() + DIAS * 86400000);
+  const valor = exp + '.' + firma(exp);
+  return `${COOKIE}=${valor}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${DIAS * 86400}`;
+}
+function autenticado(event) {
+  if (!process.env.SESSION_SECRET) return false;
+  const raw = (event.headers && (event.headers.cookie || event.headers.Cookie)) || '';
+  const m = raw.split(/;\s*/).find((c) => c.startsWith(COOKIE + '='));
+  if (!m) return false;
+  const [exp, sig] = m.slice(COOKIE.length + 1).split('.');
+  if (!exp || !sig || !/^\d+$/.test(exp) || Number(exp) < Date.now()) return false;
+  return iguales(sig, firma(exp));
+}
+function json(status, cuerpo, extra) {
+  return {statusCode: status, headers: Object.assign({'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store'}, extra || {}), body: JSON.stringify(cuerpo)};
+}
+
+/* ---------- Google Sheets (cuenta de servicio) ---------- */
+let _jwt = null;
+function cliente() {
+  if (!_jwt) {
+    const {JWT} = require('google-auth-library');
+    const c = JSON.parse(process.env.GOOGLE_SERVICE_ACCOUNT_JSON);
+    _jwt = new JWT({email: c.client_email, key: c.private_key, scopes: ['https://www.googleapis.com/auth/spreadsheets']});
+  }
+  return _jwt;
+}
+async function hojas(url, opts) {
+  const r = await cliente().request(Object.assign({url: 'https://sheets.googleapis.com/v4/spreadsheets/' + url}, opts || {}));
+  return r.data;
+}
+const q = (rangos) => rangos.map((r) => 'ranges=' + encodeURIComponent(r)).join('&');
+
+async function listarMeses() {
+  const d = await hojas(MOV_ID + '?fields=sheets.properties.title');
+  return d.sheets.map((s) => s.properties.title).filter((t) => /^\d{4}-(0[1-9]|1[0-2])$/.test(t)).sort();
+}
+async function leerValores(id, rango) {
+  const d = await hojas(id + '/values:batchGet?' + q([rango]) + '&valueRenderOption=FORMATTED_VALUE');
+  return (d.valueRanges && d.valueRanges[0] && d.valueRanges[0].values) || [];
+}
+
+/* ---------- Conversión de filas (igual que el tablero) ---------- */
+function parsePresupuesto(values) {
+  if (!values || !values.length) throw new Error('La hoja de presupuesto no devolvió filas');
+  const num = (s) => {
+    const t = String(s == null ? '' : s).replace(/[^0-9,]/g, '').replace(',', '.');
+    return t === '' ? NaN : Math.abs(parseFloat(t));
+  };
+  const hallado = {};
+  for (const r of values) {
+    const nombre = String(r[0] == null ? '' : r[0]).trim();
+    if (nombre && !(nombre in hallado)) hallado[nombre] = num(r[1]);
+  }
+  const faltan = []; const rows = [];
+  for (const [grupo, items] of SEGUIR) {
+    for (const item of items) {
+      if (!(item in hallado) || isNaN(hallado[item])) { faltan.push(item); continue; }
+      rows.push({item, grupo, presupuesto: hallado[item]});
+    }
+  }
+  if (faltan.length) throw new Error('No encontré estos ítems en la hoja de presupuesto: ' + faltan.join(', '));
+  return rows;
+}
+function parseMovimientos(v) {
+  if (!v || !v.length) return [];
+  const head = v[0].map((h) => String(h).trim());
+  const col = (n) => head.indexOf(n);
+  for (const n of ['Fecha', 'Monto', 'Categoría']) if (col(n) < 0) throw new Error('Falta la columna ' + n + ' en la hoja de movimientos');
+  const fecha = (s) => {
+    if (typeof s === 'number') return new Date(Date.UTC(1899, 11, 30) + s * 86400000).toISOString().slice(0, 10);
+    const t = String(s == null ? '' : s).trim();
+    let m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+    m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? m[0] : null;
+  };
+  const monto = (x) => (typeof x === 'number' ? x : Number(String(x == null ? '' : x).replace(/[^0-9,\-]/g, '').replace(',', '.')));
+  const cel = (r, n) => { const i = col(n); return i < 0 || r[i] == null ? '' : String(r[i]).trim(); };
+  const rows = [];
+  for (let k = 1; k < v.length; k++) {
+    const r = v[k];
+    const f = fecha(r[col('Fecha')]);
+    const m = monto(r[col('Monto')]);
+    if (!f || !isFinite(m)) continue;
+    rows.push({fila: k + 1, fecha: f, banco: cel(r, 'Banco'), cuenta: cel(r, 'Tarjeta/Cuenta'), descripcion: cel(r, 'Descripción'), monto: m, tipo: cel(r, 'Tipo'), categoria: cel(r, 'Categoría'), hora: cel(r, 'Hora'), revisar: cel(r, 'Revisar')});
+  }
+  return rows;
+}
+const itemsPermitidos = () => SEGUIR.reduce((a, [, its]) => a.concat(its), []).concat(ESPECIALES);
+
+module.exports = {MOV_ID, BUD_ID, BUD_TAB, SEGUIR, ESPECIALES, crearCookie, autenticado, iguales, json, hojas, q, listarMeses, leerValores, parsePresupuesto, parseMovimientos, itemsPermitidos};

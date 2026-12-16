@@ -1,0 +1,237 @@
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const S = {mes: null, meses: [], pres: [], mov: [], items: [], especiales: [], v: null, tab: 'metricas', fMov: 'todos', fPres: 'todos', pendiente: false, guardando: 0};
+  const nf = new Intl.NumberFormat('es-CO', {maximumFractionDigits: 0});
+  const pf = new Intl.NumberFormat('es-CO', {minimumFractionDigits: 1, maximumFractionDigits: 1});
+  const money = (v) => (v == null || isNaN(v) ? '—' : (v < 0 ? '−' : '') + '$' + nf.format(Math.abs(v)));
+  const pct = (v) => (v == null ? '—' : pf.format(v) + ' %');
+  const ESTADO = {0: 'Dentro del presupuesto', 50: 'Pasaste la mitad', 75: 'Atención: pasaste el 75 %', 100: 'Presupuesto superado'};
+  const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const msg = (t) => h('div', 'msg', t);
+  const bar = (p, nivel) => {
+    const b = h('div', 'bar n' + nivel); const i = document.createElement('i');
+    i.style.setProperty('--w', Math.max(0, Math.min(100, p == null ? 0 : p)) + '%');
+    b.append(i, h('b', 't50'), h('b', 't75'));
+    return b;
+  };
+  const horaN = (x) => String(x || '').split(':').map((p) => p.padStart(2, '0')).join(':');
+  const mesTxt = (m) => { const [y, mm] = m.split('-').map(Number); return new Date(Date.UTC(y, mm - 1, 1)).toLocaleDateString('es-CO', {month: 'long', year: 'numeric', timeZone: 'UTC'}); };
+
+  /* ---------- Datos ---------- */
+  let timer = null; let cargando = false;
+  async function cargar(forzar) {
+    if (cargando) return; cargando = true;
+    try {
+      const url = '/api/data?mes=' + encodeURIComponent(S.mes || '') + (forzar || !S.v ? '' : '&v=' + S.v);
+      const r = await fetch(url, {credentials: 'same-origin', cache: 'no-store'});
+      if (r.status === 401) { mostrarLogin(); return; }
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Error');
+      vivo(true);
+      if (d.unchanged) return;
+      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = d.movimientos; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
+      $('login').hidden = true; $('fam').hidden = false;
+      if (document.activeElement && document.activeElement.classList.contains('catsel')) { S.pendiente = true; return; }
+      render();
+    } catch (e) {
+      vivo(false, e && e.message);
+    } finally { cargando = false; }
+  }
+  function vivo(ok, txt) {
+    $('vivo').className = 'vivo' + (ok ? '' : ' off');
+    $('vivoTxt').textContent = ok ? 'en vivo' : (txt && txt.length < 60 ? txt : 'sin conexión');
+  }
+  function iniciarSondeo() {
+    clearInterval(timer);
+    timer = setInterval(() => { if (!document.hidden) cargar(false); }, 5000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(false); });
+
+  /* ---------- Login ---------- */
+  function mostrarLogin() { $('fam').hidden = true; $('login').hidden = false; $('clave').focus(); }
+  $('formLogin').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    $('loginErr').textContent = '';
+    try {
+      const r = await fetch('/api/login', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({password: $('clave').value}), credentials: 'same-origin'});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { $('loginErr').textContent = d.error || 'No pude entrar'; return; }
+      $('clave').value = '';
+      S.v = null; cargar(true);
+    } catch (e) { $('loginErr').textContent = 'Sin conexión'; }
+  });
+
+  /* ---------- Render ---------- */
+  function render() {
+    const cons = Calc.consumo(S.pres, S.mov);
+    const grp = Calc.grupos(cons);
+    const res = Calc.resumen(cons, S.mov, S.especiales);
+    const kind = (m) => {
+      if (S.especiales.includes(m.categoria)) return 'esp';
+      if (cons.some((c) => c.item === m.categoria)) return 'item';
+      return /recibid/i.test(m.tipo) ? 'entrada' : 'pend';
+    };
+
+    $('mesTxt').textContent = mesTxt(S.mes);
+    const sel = $('filtroMes');
+    if (sel.options.length !== S.meses.length || Array.from(sel.options).some((o, i) => o.value !== S.meses[i])) {
+      sel.replaceChildren(...S.meses.map((m) => { const o = new Option(mesTxt(m), m); return o; }));
+    }
+    sel.value = S.mes;
+    $('leadGastado').textContent = money(res.gastado);
+    $('leadPres').textContent = money(res.presupuesto);
+    $('heroPct').textContent = pct(res.pct);
+    const bt = $('barTotal'); bt.className = 'bar n' + res.nivel;
+    const i = document.createElement('i'); i.style.setProperty('--w', Math.max(0, Math.min(100, res.pct || 0)) + '%');
+    bt.replaceChildren(i, h('b', 't50'), h('b', 't75'));
+    $('heroEstado').textContent = ESTADO[res.nivel];
+    $('t50').textContent = res.alertas_50; $('t75').textContent = res.alertas_75; $('t100').textContent = res.alertas_100;
+    $('sDisp').textContent = money(res.disponible);
+    $('sIng').textContent = '+' + money(res.ingresos);
+    $('sEfe').textContent = money(res.efectivo);
+    $('sTar').textContent = money(res.pago_tarjeta);
+    $('sSin').textContent = money(res.sin_clasificar_monto);
+    $('sSinN').textContent = res.sin_clasificar_n;
+    $('sRevN').textContent = res.por_revisar;
+    $('ultima').textContent = res.ultima ? new Date(res.ultima + 'T00:00:00Z').toLocaleDateString('es-CO', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}) : '—';
+
+    // Alertas
+    const al = cons.filter((c) => c.nivel >= 50).sort((a, b) => (b.pct == null ? 1e9 : b.pct) - (a.pct == null ? 1e9 : a.pct));
+    $('listaAlertas').replaceChildren(...(al.length ? al.map((c) => {
+      const row = h('div', 'row n' + c.nivel);
+      row.appendChild(h('span', 'dot'));
+      const g = h('div', 'grow'); g.appendChild(h('div', 't1', c.item));
+      g.appendChild(h('div', 't2 num', money(c.gastado) + ' de ' + money(c.presupuesto)));
+      row.appendChild(g);
+      row.appendChild(h('span', 'pill', c.pct == null ? 'Sin presupuesto' : pct(c.pct)));
+      return row;
+    }) : [msg('Ningún ítem llega al 50 % todavía.')]));
+
+    // Grupos
+    $('listaGrupos').replaceChildren(...grp.map((g) => {
+      const row = h('div', 'rowv n' + g.nivel);
+      const top = h('div', 'top'); top.append(h('span', 'name', g.grupo), h('span', 'p', pct(g.pct)));
+      const sub = h('div', 'sub'); sub.append(h('span', null, money(g.gastado)), h('span', null, 'de ' + money(g.presupuesto)));
+      row.append(top, bar(g.pct, g.nivel), sub);
+      return row;
+    }));
+
+    renderMov(cons, kind);
+    renderPres(cons);
+  }
+
+  function renderMov(cons, kind) {
+    const gmap = new Map();
+    cons.forEach((c) => { if (!gmap.has(c.grupo)) gmap.set(c.grupo, []); gmap.get(c.grupo).push(c.item); });
+    let list = S.mov.map((m) => ({m, k: kind(m)}));
+    if (S.fMov === 'pend') list = list.filter((x) => x.k === 'pend');
+    if (S.fMov === 'rev') list = list.filter((x) => x.m.revisar === 'Sí');
+    list.sort((a, b) => (a.m.fecha < b.m.fecha ? 1 : a.m.fecha > b.m.fecha ? -1 : horaN(b.m.hora) < horaN(a.m.hora) ? -1 : 1));
+    const cont = $('listaMov');
+    if (!list.length) { cont.replaceChildren(msg(S.fMov === 'todos' ? 'Todavía no hay movimientos este mes.' : 'Nada por aquí. Todo está clasificado.')); return; }
+    const out = []; let box = null; let last = null;
+    for (const {m, k} of list) {
+      if (m.fecha !== last) {
+        last = m.fecha;
+        out.push(h('div', 'dh', new Date(m.fecha + 'T00:00:00Z').toLocaleDateString('es-CO', {weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC'})));
+        box = h('div', 'list'); out.push(box);
+      }
+      const row = h('div', 'row'); const g = h('div', 'grow');
+      g.appendChild(h('div', 't1', m.descripcion));
+      g.appendChild(catSelect(m, k, gmap));
+      const t2 = h('div', 't2');
+      if (m.revisar === 'Sí') t2.appendChild(h('span', 'chip rev', 'Revisar'));
+      t2.appendChild(document.createTextNode([m.hora, m.banco].filter(Boolean).join(' · ')));
+      g.appendChild(t2); row.appendChild(g);
+      const entra = m.categoria === 'Ingreso' || m.categoria === 'Interno' || k === 'entrada';
+      const mute = m.categoria === 'Pago tarjeta' || m.categoria === 'Interno';
+      row.appendChild(h('div', 'amt num' + (entra ? ' in' : mute ? ' mute' : ''), (entra ? '+' : '') + money(m.monto)));
+      box.appendChild(row);
+    }
+    cont.replaceChildren(...out);
+  }
+
+  function catSelect(m, k, gmap) {
+    const sel = h('select', 'dash-select catsel' + (k === 'pend' ? ' pend' : ''));
+    sel.setAttribute('aria-label', 'Ítem del presupuesto para ' + m.descripcion);
+    const conocidos = new Set(S.especiales);
+    sel.appendChild(new Option('Por clasificar', ''));
+    for (const [g, its] of gmap) {
+      const og = document.createElement('optgroup'); og.label = g;
+      its.forEach((it) => { og.appendChild(new Option(it, it)); conocidos.add(it); });
+      sel.appendChild(og);
+    }
+    const og2 = document.createElement('optgroup'); og2.label = 'Sin ítem';
+    S.especiales.forEach((e) => og2.appendChild(new Option(e, e)));
+    sel.appendChild(og2);
+    if (m.categoria && !conocidos.has(m.categoria)) sel.appendChild(new Option(m.categoria, m.categoria));
+    sel.value = m.categoria || '';
+    sel.addEventListener('change', () => guardar(m, sel));
+    sel.addEventListener('blur', () => { if (S.pendiente) { S.pendiente = false; setTimeout(render, 0); } });
+    return sel;
+  }
+
+  async function guardar(m, sel) {
+    const previo = m.categoria || ''; const nuevo = sel.value;
+    sel.disabled = true; S.guardando++;
+    $('estadoGuardar').textContent = 'Guardando…';
+    try {
+      const r = await fetch('/api/categorizar', {method: 'POST', headers: {'content-type': 'application/json'}, credentials: 'same-origin', body: JSON.stringify({mes: S.mes, fila: m.fila, descripcion: m.descripcion, categoria: nuevo})});
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { mostrarLogin(); return; }
+      if (!r.ok) throw new Error(d.error || 'No se pudo guardar');
+      m.categoria = nuevo; m.revisar = '';
+      $('estadoGuardar').textContent = 'Guardado en la hoja.';
+      S.pendiente = false; render();
+      cargar(true);
+    } catch (e) {
+      sel.value = previo; sel.disabled = false;
+      $('estadoGuardar').textContent = e.message || 'No se pudo guardar el cambio.';
+    } finally { S.guardando--; }
+  }
+
+  function renderPres(cons) {
+    const all = cons.filter((c) => S.fPres === 'todos' || c.nivel >= 50);
+    const cont = $('listaPres');
+    if (!all.length) { cont.replaceChildren(msg('Ningún ítem llega al 50 % todavía.')); return; }
+    const out = []; let box = null; let g = null;
+    for (const c of all) {
+      if (c.grupo !== g) { g = c.grupo; out.push(h('div', 'gh', g)); box = h('div', 'list'); out.push(box); }
+      const row = h('div', 'rowv n' + c.nivel);
+      const top = h('div', 'top'); top.append(h('span', 'name', c.item), h('span', 'p', c.pct == null ? 'Sin presupuesto' : pct(c.pct)));
+      const sub = h('div', 'sub');
+      sub.append(h('span', null, money(c.gastado) + ' de ' + money(c.presupuesto)), h('span', null, (c.disponible < 0 ? 'Excedido en ' : 'Quedan ') + money(Math.abs(c.disponible))));
+      row.append(top, bar(c.pct, c.nivel), sub);
+      box.appendChild(row);
+    }
+    cont.replaceChildren(...out);
+  }
+
+  /* ---------- Controles ---------- */
+  const TABS = ['metricas', 'movimientos', 'presupuestos'];
+  const botones = Array.from(document.querySelectorAll('.tabbar button'));
+  function mostrar(id) {
+    S.tab = id;
+    TABS.forEach((t) => { $(t).hidden = t !== id; });
+    botones.forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === id ? 'true' : 'false'));
+    try { history.replaceState(null, '', '#' + id); } catch (e) {}
+  }
+  botones.forEach((b) => b.addEventListener('click', () => { mostrar(b.dataset.tab); window.scrollTo(0, 0); }));
+  const seg = (id, prop) => {
+    const bs = Array.from($(id).querySelectorAll('button'));
+    bs.forEach((b) => b.addEventListener('click', () => {
+      S[prop] = b.dataset.f;
+      bs.forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+      if (S.v) render();
+    }));
+  };
+  seg('segMov', 'fMov'); seg('segPres', 'fPres');
+  $('filtroMes').addEventListener('change', () => { S.mes = $('filtroMes').value; S.v = null; cargar(true); });
+  window.addEventListener('beforeprint', () => TABS.forEach((t) => { $(t).hidden = false; }));
+  window.addEventListener('afterprint', () => mostrar(S.tab));
+
+  const ini = (location.hash || '').slice(1);
+  if (TABS.includes(ini)) mostrar(ini);
+  cargar(true); iniciarSondeo();
+})();

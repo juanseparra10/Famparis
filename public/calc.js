@@ -1,0 +1,59 @@
+(function (root) {
+  'use strict';
+  const nivelDe = (pct) => (pct >= 100 ? 100 : pct >= 75 ? 75 : pct >= 50 ? 50 : 0);
+
+  function consumo(presupuesto, movimientos) {
+    const gastos = {}; const cuenta = {};
+    for (const m of movimientos) {
+      if (!m.categoria) continue;
+      gastos[m.categoria] = (gastos[m.categoria] || 0) + m.monto;
+      cuenta[m.categoria] = (cuenta[m.categoria] || 0) + 1;
+    }
+    return presupuesto.map((p) => {
+      const g = gastos[p.item] || 0;
+      const pct = p.presupuesto > 0 ? Math.round((g / p.presupuesto) * 1000) / 10 : null;
+      const nivel = p.presupuesto > 0 ? nivelDe(pct) : (g > 0 ? 100 : 0);
+      return {item: p.item, grupo: p.grupo, presupuesto: p.presupuesto, gastado: g, pct, nivel, disponible: p.presupuesto - g, movimientos: cuenta[p.item] || 0};
+    });
+  }
+
+  function grupos(cons) {
+    const orden = []; const acc = {};
+    for (const c of cons) {
+      if (!acc[c.grupo]) { acc[c.grupo] = {grupo: c.grupo, presupuesto: 0, gastado: 0}; orden.push(c.grupo); }
+      acc[c.grupo].presupuesto += c.presupuesto;
+      acc[c.grupo].gastado += c.gastado;
+    }
+    return orden.map((g) => {
+      const x = acc[g];
+      const pct = x.presupuesto > 0 ? Math.round((x.gastado / x.presupuesto) * 1000) / 10 : null;
+      return {grupo: x.grupo, presupuesto: x.presupuesto, gastado: x.gastado, pct, nivel: pct == null ? 0 : nivelDe(pct)};
+    });
+  }
+
+  function resumen(cons, movimientos, especiales) {
+    const items = new Set(cons.map((c) => c.item));
+    const suma = (arr) => arr.reduce((s, m) => s + m.monto, 0);
+    const presupuesto = cons.reduce((s, c) => s + c.presupuesto, 0);
+    const gastado = cons.reduce((s, c) => s + c.gastado, 0);
+    const pct = presupuesto > 0 ? Math.round((gastado / presupuesto) * 1000) / 10 : null;
+    const sin = movimientos.filter((m) => !items.has(m.categoria) && !especiales.includes(m.categoria) && !/recibid/i.test(m.tipo));
+    const fechas = movimientos.map((m) => m.fecha).sort();
+    const ultima = fechas.length ? fechas[fechas.length - 1] : null;
+    return {
+      ultima, presupuesto, gastado, pct, nivel: pct == null ? 0 : nivelDe(pct),
+      disponible: presupuesto - gastado,
+      ingresos: suma(movimientos.filter((m) => m.categoria === 'Ingreso')),
+      efectivo: suma(movimientos.filter((m) => m.categoria === 'Efectivo')),
+      pago_tarjeta: suma(movimientos.filter((m) => m.categoria === 'Pago tarjeta')),
+      sin_clasificar_n: sin.length, sin_clasificar_monto: suma(sin),
+      por_revisar: movimientos.filter((m) => m.revisar === 'Sí').length,
+      alertas_50: cons.filter((c) => c.nivel === 50).length,
+      alertas_75: cons.filter((c) => c.nivel === 75).length,
+      alertas_100: cons.filter((c) => c.nivel === 100).length
+    };
+  }
+
+  const api = {consumo, grupos, resumen};
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
+})(typeof window !== 'undefined' ? window : this);
