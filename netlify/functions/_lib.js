@@ -111,7 +111,7 @@ function parseMovimientos(v) {
     const f = fecha(r[col('Fecha')]);
     const m = monto(r[col('Monto')]);
     if (!f || !isFinite(m)) continue;
-    rows.push({fila: k + 1, fecha: f, banco: cel(r, 'Banco'), cuenta: cel(r, 'Tarjeta/Cuenta'), descripcion: cel(r, 'Descripción'), monto: m, tipo: cel(r, 'Tipo'), categoria: cel(r, 'Categoría'), hora: cel(r, 'Hora'), revisar: cel(r, 'Revisar')});
+    rows.push({fila: k + 1, fecha: f, banco: cel(r, 'Banco'), cuenta: cel(r, 'Tarjeta/Cuenta'), descripcion: cel(r, 'Descripción'), monto: m, tipo: cel(r, 'Tipo'), categoria: cel(r, 'Categoría'), hora: cel(r, 'Hora'), revisar: cel(r, 'Revisar'), titular: /paula/i.test(cel(r, 'Titular') + ' ' + cel(r, 'Tarjeta/Cuenta')) ? 'Paula' : 'JS'});
   }
   return rows;
 }

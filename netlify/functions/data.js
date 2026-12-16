@@ -11,7 +11,7 @@ async function cargar(mes) {
   if (hit && Date.now() - hit.t < TTL) return hit.payload;
   const [pres, mov] = await Promise.all([
     L.leerValores(L.BUD_ID, `'${L.BUD_TAB}'!B1:C140`),
-    L.leerValores(L.MOV_ID, `${mes}!A1:J800`)
+    L.leerValores(L.MOV_ID, `${mes}!A1:K800`)
   ]);
   const payload = {presupuesto: L.parsePresupuesto(pres), movimientos: L.parseMovimientos(mov)};
   cache.set(mes, {t: Date.now(), payload});
