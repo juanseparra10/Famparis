@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const S = {venc: {}, saldos: [], mes: null, meses: [], pres: [], mov: [], items: [], especiales: [], v: null, tab: 'metricas', fMov: 'todos', fPres: 'todos', pendiente: false, guardando: 0};
+  const S = {venc: {}, saldos: [], mes: null, meses: [], pres: [], mov: [], items: [], especiales: [], v: null, tab: 'metricas', fMov: 'todos', fCuenta: '', fPres: 'todos', pendiente: false, guardando: 0};
   const nf = new Intl.NumberFormat('es-CO', {maximumFractionDigits: 0});
   const pf = new Intl.NumberFormat('es-CO', {minimumFractionDigits: 1, maximumFractionDigits: 1});
   const money = (v) => (v == null || isNaN(v) ? '—' : (v < 0 ? '−' : '') + '$' + nf.format(Math.abs(v)));
@@ -168,12 +168,21 @@
   function renderMov(cons, kind) {
     const gmap = new Map();
     cons.forEach((c) => { if (!gmap.has(c.grupo)) gmap.set(c.grupo, []); gmap.get(c.grupo).push(c.item); });
+    const medio = (m) => [m.banco, m.titular].filter(Boolean).join(' ');
+    const medios = Array.from(new Set(S.mov.map(medio))).sort();
+    if (S.fCuenta && !medios.includes(S.fCuenta)) S.fCuenta = '';
+    const fc = $('filtroCuenta');
+    if (fc.options.length !== medios.length + 1 || Array.from(fc.options).slice(1).some((o, i) => o.value !== medios[i])) {
+      fc.replaceChildren(new Option('Todas las cuentas y tarjetas', ''), ...medios.map((x) => new Option(x, x)));
+    }
+    fc.value = S.fCuenta;
     let list = S.mov.map((m) => ({m, k: kind(m)}));
+    if (S.fCuenta) list = list.filter((x) => medio(x.m) === S.fCuenta);
     if (S.fMov === 'pend') list = list.filter((x) => x.k === 'pend');
     if (S.fMov === 'rev') list = list.filter((x) => x.m.revisar === 'Sí');
     list.sort((a, b) => (a.m.fecha < b.m.fecha ? 1 : a.m.fecha > b.m.fecha ? -1 : horaN(b.m.hora) < horaN(a.m.hora) ? -1 : 1));
     const cont = $('listaMov');
-    if (!list.length) { cont.replaceChildren(msg(S.fMov === 'todos' ? 'Todavía no hay movimientos este mes.' : 'Nada por aquí. Todo está clasificado.')); return; }
+    if (!list.length) { cont.replaceChildren(msg(S.fMov === 'todos' && !S.fCuenta ? 'Todavía no hay movimientos este mes.' : 'Nada por aquí. Todo está clasificado.')); return; }
     const out = []; let box = null; let last = null;
     for (const {m, k} of list) {
       if (m.fecha !== last) {
@@ -357,6 +366,7 @@
       if (S.v) render();
     }));
   };
+  $('filtroCuenta').addEventListener('change', (e) => { S.fCuenta = e.target.value; render(); });
   seg('segMov', 'fMov'); seg('segPres', 'fPres');
   $('filtroMes').addEventListener('change', () => { S.mes = $('filtroMes').value; S.v = null; cargar(true); });
   window.addEventListener('beforeprint', () => TABS.forEach((t) => { $(t).hidden = false; }));

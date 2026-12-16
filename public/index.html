@@ -104,7 +104,7 @@ button.chip.ok:hover { background: color-mix(in srgb, var(--color-fg) 9%, transp
 html, body { margin: 0; background: var(--color-bg); }
 body { -webkit-text-size-adjust: 100%; }
 .dash-select { appearance: none; -webkit-appearance: none; background-color: var(--color-bg); background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 13px) 55%, calc(100% - 8px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
-select.dash-select#filtroMes { font: inherit; font-size: 15px; border: 1px solid var(--color-border-line); border-radius: 10px; padding: 5px 28px 5px 10px; color: var(--color-fg); }
+select.dash-select#filtroMes, select.dash-select#filtroCuenta { font: inherit; font-size: 15px; border: 1px solid var(--color-border-line); border-radius: 10px; padding: 5px 28px 5px 10px; color: var(--color-fg); }
 .login { max-width: 360px; margin: 18vh auto 0; padding: 0 20px; font-family: var(--font-anthropic-sans); color: var(--color-fg); }
 .login h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -0.02em; }
 .login p { color: var(--color-fg-muted); margin: 0 0 18px; }
@@ -189,6 +189,7 @@ select.dash-select#filtroMes { font: inherit; font-size: 15px; border: 1px solid
       <button type="button" data-f="pend" aria-pressed="false">Por clasificar</button>
       <button type="button" data-f="rev" aria-pressed="false">A revisar</button>
     </div>
+    <select class="dash-select" id="filtroCuenta" aria-label="Filtrar por cuenta o tarjeta" style="margin:10px 0 0;width:100%"></select>
     <button type="button" class="btn" id="btnManual">+ Gasto en efectivo</button>
     <form class="card" id="formManual" hidden>
       <div class="frow"><select class="dash-select fld" id="mQuien" aria-label="Efectivo de"><option value="JS">Efectivo JS</option><option value="Paula">Efectivo Paula</option></select>
