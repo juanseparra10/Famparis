@@ -13,7 +13,7 @@
       const g = gastos[p.item] || 0;
       const pct = p.presupuesto > 0 ? Math.round((g / p.presupuesto) * 1000) / 10 : null;
       const nivel = p.presupuesto > 0 ? nivelDe(pct) : (g > 0 ? 100 : 0);
-      return {item: p.item, grupo: p.grupo, seccion: p.seccion, presupuesto: p.presupuesto, gastado: g, pct, nivel, disponible: p.presupuesto - g, movimientos: cuenta[p.item] || 0};
+      return {item: p.item, grupo: p.grupo, seccion: p.seccion, tc: p.tc || 0, paula: p.paula || 0, js: p.js || 0, presupuesto: p.presupuesto, gastado: g, pct, nivel, disponible: p.presupuesto - g, movimientos: cuenta[p.item] || 0};
     });
   }
 
@@ -45,6 +45,42 @@
     });
   }
 
+  /* Pagos de la casa: lo asignado a cada pagador (TC DAVIbank, Paula, JS) menos lo ya pagado por él. */
+  function pagos(cons, movs, venc, hoy, mes) {
+    const quien = (m) => {
+      const b = String(m.banco || '');
+      if (/davibank/i.test(b)) return 'tc';
+      if (/bbva/i.test(b)) return null;
+      return m.titular === 'Paula' ? 'paula' : 'js';
+    };
+    const pag = {};
+    for (const m of movs) {
+      const q = quien(m); if (!q || !m.categoria) continue;
+      const k = m.categoria; pag[k] = pag[k] || {tc: 0, paula: 0, js: 0}; pag[k][q] += m.monto;
+    }
+    const mesHoy = hoy.slice(0, 7); const diaHoy = Number(hoy.slice(8, 10));
+    const dias = (dia) => {
+      if (!dia) return null;
+      if (mes < mesHoy) return -1;
+      if (mes > mesHoy) return 99;
+      return dia - diaHoy;
+    };
+    const P = [{id: 'tc', nombre: 'TC DAVIbank'}, {id: 'paula', nombre: 'Paula'}, {id: 'js', nombre: 'JS'}].map((x) => Object.assign(x, {asignado: 0, pagado: 0, pendiente: 0, items: []}));
+    for (const c of cons) {
+      if (c.seccion !== 'Familia') continue;
+      const dia = (venc || {})[c.item] || null; const d = dias(dia);
+      for (const x of P) {
+        const asignado = c[x.id] || 0; if (!asignado) continue;
+        const pagado = (pag[c.item] || {})[x.id] || 0;
+        const pendiente = Math.max(0, asignado - pagado);
+        x.asignado += asignado; x.pagado += Math.min(pagado, asignado); x.pendiente += pendiente;
+        const estado = pendiente <= 0 ? 'pagado' : d == null ? 'sinfecha' : d < 0 ? 'vencido' : d <= 3 ? 'pronto' : 'ok';
+        x.items.push({item: c.item, grupo: c.grupo, asignado, pagado, pendiente, dia, dias: d, estado});
+      }
+    }
+    return {pagadores: P, pendiente: P.reduce((a, x) => a + x.pendiente, 0), asignado: P.reduce((a, x) => a + x.asignado, 0)};
+  }
+
   function resumen(cons, movimientos, especiales) {
     const items = new Set(cons.map((c) => c.item));
     const suma = (arr) => arr.reduce((s, m) => s + m.monto, 0);
@@ -70,6 +106,6 @@
     };
   }
 
-  const api = {consumo, grupos, secciones, resumen};
+  const api = {consumo, grupos, secciones, pagos, resumen};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : this);

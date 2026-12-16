@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const S = {saldos: [], mes: null, meses: [], pres: [], mov: [], items: [], especiales: [], v: null, tab: 'metricas', fMov: 'todos', fPres: 'todos', pendiente: false, guardando: 0};
+  const S = {venc: {}, saldos: [], mes: null, meses: [], pres: [], mov: [], items: [], especiales: [], v: null, tab: 'metricas', fMov: 'todos', fPres: 'todos', pendiente: false, guardando: 0};
   const nf = new Intl.NumberFormat('es-CO', {maximumFractionDigits: 0});
   const pf = new Intl.NumberFormat('es-CO', {minimumFractionDigits: 1, maximumFractionDigits: 1});
   const money = (v) => (v == null || isNaN(v) ? '—' : (v < 0 ? '−' : '') + '$' + nf.format(Math.abs(v)));
@@ -30,7 +30,7 @@
       if (!r.ok) throw new Error(d.error || 'Error');
       vivo(true);
       if (d.unchanged) return;
-      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = d.movimientos; S.saldos = d.saldos || []; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
+      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = d.movimientos; S.saldos = d.saldos || []; S.venc = d.venc || {}; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
       $('login').hidden = true; $('fam').hidden = false;
       if (document.activeElement && document.activeElement.classList.contains('catsel')) { S.pendiente = true; return; }
       render();
@@ -140,6 +140,7 @@
 
     renderMov(cons, kind);
     renderPres(cons, grp);
+    renderPagos(cons);
   }
 
   function renderSaldos() {
@@ -281,6 +282,33 @@
     }
   }
 
+  function renderPagos(cons) {
+    const hoy = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10); // hora de Colombia
+    const P = Calc.pagos(cons, S.mov, S.venc, hoy, S.mes);
+    $('pgTotal').textContent = money(P.pendiente);
+    const todos = [].concat(...P.pagadores.map((x) => x.items.map((i) => Object.assign({}, i, {quien: x.nombre}))));
+    const atras = todos.filter((i) => i.estado === 'vencido').length; const pronto = todos.filter((i) => i.estado === 'pronto').length;
+    $('pgEstado').textContent = atras ? atras + ' pago(s) vencido(s)' : pronto ? pronto + ' por vencer en 3 días o menos' : 'Sin pagos urgentes';
+    const txtDia = (i) => i.dia ? (i.estado === 'vencido' ? 'Venció el día ' + i.dia : 'Vence el día ' + i.dia + (i.estado === 'pronto' ? (i.dias === 0 ? ' (hoy)' : ' (en ' + i.dias + ' d)') : '')) : 'Sin fecha de pago';
+    const al = todos.filter((i) => i.estado === 'vencido' || i.estado === 'pronto').sort((a, b) => a.dias - b.dias);
+    $('pgAlertas').replaceChildren(...(al.length ? al.map((i) => {
+      const row = h('div', 'row n' + (i.estado === 'vencido' ? 100 : 75)); row.appendChild(h('span', 'dot'));
+      const g = h('div', 'grow'); g.appendChild(h('div', 't1', i.item + ' · ' + i.quien)); g.appendChild(h('div', 't2', txtDia(i)));
+      row.append(g, h('span', 'pill', money(i.pendiente))); return row;
+    }) : [msg(todos.some((i) => i.dia) ? 'Ningún pago vencido ni por vencer.' : 'Aún no hay fechas de pago. Escríbelas en la pestaña «Vencimientos» de la hoja.')]));
+    $('pgListas').replaceChildren(...[].concat(...P.pagadores.map((x) => {
+      const pend = x.items.filter((i) => i.pendiente > 0).sort((a, b) => b.pendiente - a.pendiente);
+      const box = h('div', 'list');
+      box.append(...(pend.length ? pend.map((i) => {
+        const row = h('div', 'row' + (i.estado === 'vencido' ? ' n100' : i.estado === 'pronto' ? ' n75' : ''));
+        const g = h('div', 'grow'); g.appendChild(h('div', 't1', i.item));
+        g.appendChild(h('div', 't2 num', 'Pagado ' + money(i.pagado) + ' de ' + money(i.asignado) + ' · ' + txtDia(i)));
+        row.append(g, h('div', 'amt num', money(i.pendiente))); return row;
+      }) : [msg('Todo pagado.')]));
+      return [h('div', 'gh', x.nombre + ' · pendiente ' + money(x.pendiente) + ' de ' + money(x.asignado)), box];
+    })));
+  }
+
   function renderPres(cons, grp) {
     const all = cons.filter((c) => S.fPres === 'todos' || c.nivel >= 50);
     const cont = $('listaPres');
@@ -305,7 +333,7 @@
   }
 
   /* ---------- Controles ---------- */
-  const TABS = ['metricas', 'movimientos', 'presupuestos'];
+  const TABS = ['metricas', 'movimientos', 'pagos', 'presupuestos'];
   const botones = Array.from(document.querySelectorAll('.tabbar button'));
   function mostrar(id) {
     S.tab = id;
