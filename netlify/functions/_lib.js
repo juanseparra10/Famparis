@@ -104,6 +104,15 @@ function parseVencimientos(v) {
   }
   return out;
 }
+function parseAuto(v) {
+  const out = {};
+  for (const r of (v || []).slice(1)) {
+    const item = String(r[0] == null ? '' : r[0]).trim(); const t = String(r[2] == null ? '' : r[2]).toLowerCase();
+    const quien = /tc|davi|tarjeta/.test(t) ? 'tc' : /paula/.test(t) ? 'paula' : /js|juanse/.test(t) ? 'js' : null;
+    if (item && quien) out[item] = quien;
+  }
+  return out;
+}
 function parseMovimientos(v) {
   if (!v || !v.length) return [];
   const head = v[0].map((h) => String(h).trim());
@@ -190,4 +199,4 @@ function calcularSaldos(base, movs) {
 }
 const itemsPermitidos = () => SEGUIR.reduce((a, [, its]) => a.concat(its), []).concat(ESPECIALES);
 
-module.exports = {MOV_ID, BUD_ID, BUD_TAB, SEGUIR, ESPECIALES, crearCookie, autenticado, iguales, json, hojas, q, listarMeses, leerValores, parsePresupuesto, parseVencimientos, parseMovimientos, parseSaldos, calcularSaldos, itemsPermitidos};
+module.exports = {MOV_ID, BUD_ID, BUD_TAB, SEGUIR, ESPECIALES, crearCookie, autenticado, iguales, json, hojas, q, listarMeses, leerValores, parsePresupuesto, parseVencimientos, parseAuto, parseMovimientos, parseSaldos, calcularSaldos, itemsPermitidos};
