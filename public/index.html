@@ -78,6 +78,7 @@ button.chip.ok:hover { background: color-mix(in srgb, var(--color-fg) 9%, transp
 .seg button { flex: 1; border: 0; background: none; padding: 6px 8px; border-radius: 8px; font: inherit; font-size: 13px; color: var(--color-fg); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--color-bg); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
 .msg { padding: 16px; color: var(--color-fg-muted); text-align: center; }
+.gh2 { font-size: 12.5px; color: var(--color-fg-muted); margin: 12px 6px 5px; font-variant-numeric: tabular-nums; }
 .gh { font-size: 13px; font-weight: 600; color: var(--color-fg-muted); margin: 20px 4px 6px; }
 .note { font-size: 12.5px; color: var(--color-fg-muted); margin: 8px 4px 0; }
 .tabbar { position: sticky; bottom: 62px; margin: 28px -16px 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: repeat(3, 1fr); background: color-mix(in srgb, var(--color-bg) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--color-border-line); z-index: 5; }
@@ -146,6 +147,13 @@ select.dash-select#filtroMes { font: inherit; font-size: 15px; border: 1px solid
       <div class="pill-line"><span id="heroEstado">—</span><span>Alertas al 50, 75 y 100 %</span></div>
     </div>
 
+    <h2>Por bloque</h2>
+    <div class="list" id="listaSecciones"></div>
+    <p class="note">Cada bloque suma todos sus capítulos. Un capítulo o ítem puede pasarse aunque el bloque vaya bien.</p>
+
+    <h2>Alertas por capítulo y bloque</h2>
+    <div class="list" id="listaAlertasGrupo"></div>
+
     <h2>Alertas por ítem</h2>
     <div class="tiles">
       <div class="card tile n50"><div class="v" id="t50">—</div><div class="k">entre 50 y 75 %</div></div>
@@ -165,7 +173,7 @@ select.dash-select#filtroMes { font: inherit; font-size: 15px; border: 1px solid
     </div>
     <p class="note">Disponible = presupuesto de los ítems que se siguen menos lo ya clasificado. No son los saldos de las cuentas.</p>
 
-    <h2>Por grupo</h2>
+    <h2>Por capítulo</h2>
     <div class="list" id="listaGrupos"></div>
   </section>
 

@@ -66,6 +66,7 @@
   function render() {
     const cons = Calc.consumo(S.pres, S.mov);
     const grp = Calc.grupos(cons);
+    const sec = Calc.secciones(cons);
     const res = Calc.resumen(cons, S.mov, S.especiales);
     const kind = (m) => {
       if (S.especiales.includes(m.categoria)) return 'esp';
@@ -110,17 +111,35 @@
       return row;
     }) : [msg('Ningún ítem llega al 50 % todavía.')]));
 
-    // Grupos
-    $('listaGrupos').replaceChildren(...grp.map((g) => {
-      const row = h('div', 'rowv n' + g.nivel);
-      const top = h('div', 'top'); top.append(h('span', 'name', g.grupo), h('span', 'p', pct(g.pct)));
-      const sub = h('div', 'sub'); sub.append(h('span', null, money(g.gastado)), h('span', null, 'de ' + money(g.presupuesto)));
-      row.append(top, bar(g.pct, g.nivel), sub);
+    // Bloques y capítulos
+    const fila = (x, nombre, claseExtra) => {
+      const row = h('div', 'rowv n' + x.nivel + (claseExtra || ''));
+      const top = h('div', 'top'); top.append(h('span', 'name', nombre), h('span', 'p', pct(x.pct)));
+      const sub = h('div', 'sub'); sub.append(h('span', null, money(x.gastado) + ' de ' + money(x.presupuesto)), h('span', null, (x.disponible < 0 ? 'Excedido en ' : 'Quedan ') + money(Math.abs(x.disponible))));
+      row.append(top, bar(x.pct, x.nivel), sub);
       return row;
-    }));
+    };
+    $('listaSecciones').replaceChildren(...sec.map((x) => fila(x, 'Gastos ' + x.seccion)));
+    const alG = grp.map((g) => Object.assign({}, g, {nombre: g.grupo + ' · ' + g.seccion}))
+      .concat(sec.map((x) => Object.assign({}, x, {nombre: 'Bloque ' + x.seccion})))
+      .filter((x) => x.nivel >= 50).sort((a, b) => b.pct - a.pct);
+    $('listaAlertasGrupo').replaceChildren(...(alG.length ? alG.map((x) => {
+      const row = h('div', 'row n' + x.nivel);
+      row.appendChild(h('span', 'dot'));
+      const g = h('div', 'grow'); g.appendChild(h('div', 't1', x.nombre));
+      g.appendChild(h('div', 't2 num', money(x.gastado) + ' de ' + money(x.presupuesto)));
+      row.appendChild(g); row.appendChild(h('span', 'pill', pct(x.pct)));
+      return row;
+    }) : [msg('Ningún capítulo ni bloque llega al 50 % todavía.')]));
+    const outG = []; let sg = null; let boxG = null;
+    for (const g of grp) {
+      if (g.seccion !== sg) { sg = g.seccion; outG.push(h('div', 'gh', sg)); boxG = h('div', 'list'); outG.push(boxG); }
+      boxG.appendChild(fila(g, g.grupo));
+    }
+    $('listaGrupos').replaceChildren(...outG);
 
     renderMov(cons, kind);
-    renderPres(cons);
+    renderPres(cons, grp);
   }
 
   function renderSaldos() {
@@ -262,13 +281,19 @@
     }
   }
 
-  function renderPres(cons) {
+  function renderPres(cons, grp) {
     const all = cons.filter((c) => S.fPres === 'todos' || c.nivel >= 50);
     const cont = $('listaPres');
     if (!all.length) { cont.replaceChildren(msg('Ningún ítem llega al 50 % todavía.')); return; }
-    const out = []; let box = null; let g = null;
+    const gmap = {}; grp.forEach((g) => { gmap[g.grupo] = g; });
+    const out = []; let box = null; let g = null; let sec = null;
     for (const c of all) {
-      if (c.grupo !== g) { g = c.grupo; out.push(h('div', 'gh', g)); box = h('div', 'list'); out.push(box); }
+      if (c.seccion !== sec) { sec = c.seccion; g = null; out.push(h('div', 'gh', 'Gastos ' + sec)); }
+      if (c.grupo !== g) {
+        g = c.grupo; const G = gmap[g];
+        out.push(h('div', 'gh2', g + ' · ' + money(G.gastado) + ' de ' + money(G.presupuesto) + ' · ' + pct(G.pct)));
+        box = h('div', 'list'); out.push(box);
+      }
       const row = h('div', 'rowv n' + c.nivel);
       const top = h('div', 'top'); top.append(h('span', 'name', c.item), h('span', 'p', c.pct == null ? 'Sin presupuesto' : pct(c.pct)));
       const sub = h('div', 'sub');

@@ -13,21 +13,35 @@
       const g = gastos[p.item] || 0;
       const pct = p.presupuesto > 0 ? Math.round((g / p.presupuesto) * 1000) / 10 : null;
       const nivel = p.presupuesto > 0 ? nivelDe(pct) : (g > 0 ? 100 : 0);
-      return {item: p.item, grupo: p.grupo, presupuesto: p.presupuesto, gastado: g, pct, nivel, disponible: p.presupuesto - g, movimientos: cuenta[p.item] || 0};
+      return {item: p.item, grupo: p.grupo, seccion: p.seccion, presupuesto: p.presupuesto, gastado: g, pct, nivel, disponible: p.presupuesto - g, movimientos: cuenta[p.item] || 0};
     });
   }
 
   function grupos(cons) {
     const orden = []; const acc = {};
     for (const c of cons) {
-      if (!acc[c.grupo]) { acc[c.grupo] = {grupo: c.grupo, presupuesto: 0, gastado: 0}; orden.push(c.grupo); }
+      if (!acc[c.grupo]) { acc[c.grupo] = {grupo: c.grupo, seccion: c.seccion, presupuesto: 0, gastado: 0}; orden.push(c.grupo); }
       acc[c.grupo].presupuesto += c.presupuesto;
       acc[c.grupo].gastado += c.gastado;
     }
     return orden.map((g) => {
       const x = acc[g];
       const pct = x.presupuesto > 0 ? Math.round((x.gastado / x.presupuesto) * 1000) / 10 : null;
-      return {grupo: x.grupo, presupuesto: x.presupuesto, gastado: x.gastado, pct, nivel: pct == null ? 0 : nivelDe(pct)};
+      return {grupo: x.grupo, seccion: x.seccion, presupuesto: x.presupuesto, gastado: x.gastado, pct, nivel: pct == null ? 0 : nivelDe(pct), disponible: x.presupuesto - x.gastado};
+    });
+  }
+
+  function secciones(cons) {
+    const orden = []; const acc = {};
+    for (const c of cons) {
+      if (!acc[c.seccion]) { acc[c.seccion] = {seccion: c.seccion, presupuesto: 0, gastado: 0}; orden.push(c.seccion); }
+      acc[c.seccion].presupuesto += c.presupuesto;
+      acc[c.seccion].gastado += c.gastado;
+    }
+    return orden.map((k) => {
+      const x = acc[k];
+      const pct = x.presupuesto > 0 ? Math.round((x.gastado / x.presupuesto) * 1000) / 10 : null;
+      return {seccion: k, presupuesto: x.presupuesto, gastado: x.gastado, pct, nivel: pct == null ? 0 : nivelDe(pct), disponible: x.presupuesto - x.gastado};
     });
   }
 
@@ -56,6 +70,6 @@
     };
   }
 
-  const api = {consumo, grupos, resumen};
+  const api = {consumo, grupos, secciones, resumen};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : this);
