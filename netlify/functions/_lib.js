@@ -6,13 +6,19 @@ const BUD_ID = process.env.BUDGET_SHEET_ID || '11V5eaRgw1JsZgDE0FC0E4QQ6J3t28Aat
 const BUD_TAB = 'Presupuesto famparis';
 const ESPECIALES = ['Ingreso', 'Efectivo', 'Pago tarjeta', 'Interno', 'Fuera del presupuesto'];
 const SEGUIR = [
-  ['Casa', ['Cuota Castropol', 'Aporte capital extra castropol', 'Administración Castropol', 'Empleada quincena 1', 'Empleada quincena 2', 'Prestaciones sociales Empleada', 'Epm (1132128)', 'Icloud familia', 'Internet', 'Mercado', 'Netflix', 'Celulares']],
-  ['Gastos variables', ['Fines de semana', 'Regalos', 'Salud', 'Compras Casa']],
-  ['Lilo', ['Comida Lilo', 'Peluquería Lilo']],
-  ['Miguel', ['Compras Miguel', 'Natación Miguel', 'Guarderia Miguel', 'Motilada Miguel']],
-  ['Financieros', ['Cuota de manejo TC Paula', 'Cuota de manejo Tdebito Paula', 'Cuota de manejo TC JS']],
-  ['Transporte', ['Gasolina', 'Lavada', 'Seguro carro', 'Taxis , parking y peajes']],
-  ['Personal JS', ['Carro a Paula', 'Entretenimiento JS', 'Almuerzos y otros JS', 'Motilada + Barba', 'Deporte JS']]
+  ['Casa', ['Cuota Castropol', 'Aporte capital extra castropol', 'Administración Castropol', 'Empleada quincena 1', 'Empleada quincena 2', 'Prestaciones sociales Empleada', 'Epm (1132128)', 'Icloud familia', 'Internet', 'Mercado', 'Netflix', 'Celulares'], 'Familia'],
+  ['Gastos variables', ['Fines de semana', 'Regalos', 'Salud', 'Compras Casa'], 'Familia'],
+  ['Lilo', ['Comida Lilo', 'Peluquería Lilo'], 'Familia'],
+  ['Miguel', ['Compras Miguel', 'Natación Miguel', 'Guarderia Miguel', 'Motilada Miguel'], 'Familia'],
+  ['Financieros', ['Cuota de manejo TC Paula', 'Cuota de manejo Tdebito Paula', 'Cuota de manejo TC JS'], 'Familia'],
+  ['Transporte', ['Gasolina', 'Lavada', 'Seguro carro', 'Taxis , parking y peajes'], 'Familia'],
+  ['Ahorro familia', ['Ahorro Hijos', 'Fondo de Emergencia', 'Vacaciones'], 'Familia'],
+  ['Ahorro gastos programados', ['Impuesto Carro, soat y MTTO', 'Ahorro declaración renta', 'Predial Castropol'], 'Familia'],
+  ['Inversiones familia', ['Jaya', 'Acabados Jaya'], 'Familia'],
+  ['Personal Paula', ['Entretenimiento Paula', 'Deporte Paula', 'Seguridad Social Paula'], 'Paula'],
+  ['Ahorro Paula', ['Ahorro extra castropol', 'Ahorro extra Jaya', 'Ahorro Personal'], 'Paula'],
+  ['Personal JS', ['Carro a Paula', 'Entretenimiento JS', 'Deporte JS'], 'JS'],
+  ['Ahorro JS', ['Ahorro personal JS'], 'JS']
 ];
 
 /* ---------- Sesión por contraseña (cookie firmada) ---------- */
@@ -81,10 +87,10 @@ function parsePresupuesto(values) {
     if (nombre && !(nombre in hallado)) hallado[nombre] = num(r[1]);
   }
   const faltan = []; const rows = [];
-  for (const [grupo, items] of SEGUIR) {
+  for (const [grupo, items, seccion] of SEGUIR) {
     for (const item of items) {
       if (!(item in hallado) || isNaN(hallado[item])) { faltan.push(item); continue; }
-      rows.push({item, grupo, presupuesto: hallado[item]});
+      rows.push({item, grupo, seccion, presupuesto: hallado[item]});
     }
   }
   if (faltan.length) throw new Error('No encontré estos ítems en la hoja de presupuesto: ' + faltan.join(', '));
