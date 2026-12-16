@@ -33,11 +33,12 @@ async function saldos(meses) {
 async function cargar(mes) {
   const hit = cache.get(mes);
   if (hit && Date.now() - hit.t < TTL) return hit.payload;
-  const [pres, mov] = await Promise.all([
-    L.leerValores(L.BUD_ID, `'${L.BUD_TAB}'!B1:C140`),
-    L.leerValores(L.MOV_ID, `${mes}!A1:K800`)
+  const [pres, mov, venc] = await Promise.all([
+    L.leerValores(L.BUD_ID, `'${L.BUD_TAB}'!B1:H140`),
+    L.leerValores(L.MOV_ID, `${mes}!A1:K800`),
+    L.leerValores(L.MOV_ID, 'Vencimientos!A1:B60').catch(() => [])
   ]);
-  const payload = {presupuesto: L.parsePresupuesto(pres), movimientos: L.parseMovimientos(mov)};
+  const payload = {presupuesto: L.parsePresupuesto(pres), movimientos: L.parseMovimientos(mov), venc: L.parseVencimientos(venc)};
   cache.set(mes, {t: Date.now(), payload});
   return payload;
 }
@@ -53,7 +54,7 @@ exports.handler = async (event) => {
     const [d, cuentas] = await Promise.all([cargar(mes), saldos(meses)]);
     const v = crypto.createHash('sha1').update(JSON.stringify([mes, meses, d, cuentas])).digest('hex').slice(0, 16);
     if (p.v && p.v === v) return L.json(200, {unchanged: true, v});
-    return L.json(200, {mes, meses, v, presupuesto: d.presupuesto, movimientos: d.movimientos, saldos: cuentas, items: L.SEGUIR, especiales: L.ESPECIALES, actualizado: new Date().toISOString()});
+    return L.json(200, {mes, meses, v, presupuesto: d.presupuesto, movimientos: d.movimientos, venc: d.venc, saldos: cuentas, items: L.SEGUIR, especiales: L.ESPECIALES, actualizado: new Date().toISOString()});
   } catch (e) {
     console.error('data', e && e.message);
     return L.json(502, {error: 'No pude leer Google Sheets: ' + (e && e.message ? e.message : 'error')});

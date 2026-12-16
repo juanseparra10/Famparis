@@ -81,20 +81,28 @@ function parsePresupuesto(values) {
     const t = String(s == null ? '' : s).replace(/[^0-9,]/g, '').replace(',', '.');
     return t === '' ? NaN : Math.abs(parseFloat(t));
   };
-  const hallado = {};
+  const hallado = {}; const asig = {};
   for (const r of values) {
     const nombre = String(r[0] == null ? '' : r[0]).trim();
-    if (nombre && !(nombre in hallado)) hallado[nombre] = num(r[1]);
+    if (nombre && !(nombre in hallado)) { hallado[nombre] = num(r[1]); asig[nombre] = [num(r[4]) || 0, num(r[5]) || 0, num(r[6]) || 0]; }
   }
   const faltan = []; const rows = [];
   for (const [grupo, items, seccion] of SEGUIR) {
     for (const item of items) {
       if (!(item in hallado) || isNaN(hallado[item])) { faltan.push(item); continue; }
-      rows.push({item, grupo, seccion, presupuesto: hallado[item]});
+      rows.push({item, grupo, seccion, presupuesto: hallado[item], tc: asig[item][0], paula: asig[item][1], js: asig[item][2]});
     }
   }
   if (faltan.length) throw new Error('No encontré estos ítems en la hoja de presupuesto: ' + faltan.join(', '));
   return rows;
+}
+function parseVencimientos(v) {
+  const out = {};
+  for (const r of (v || []).slice(1)) {
+    const item = String(r[0] == null ? '' : r[0]).trim(); const dia = parseInt(String(r[1] == null ? '' : r[1]).replace(/\D/g, ''), 10);
+    if (item && dia >= 1 && dia <= 31) out[item] = dia;
+  }
+  return out;
 }
 function parseMovimientos(v) {
   if (!v || !v.length) return [];
@@ -182,4 +190,4 @@ function calcularSaldos(base, movs) {
 }
 const itemsPermitidos = () => SEGUIR.reduce((a, [, its]) => a.concat(its), []).concat(ESPECIALES);
 
-module.exports = {MOV_ID, BUD_ID, BUD_TAB, SEGUIR, ESPECIALES, crearCookie, autenticado, iguales, json, hojas, q, listarMeses, leerValores, parsePresupuesto, parseMovimientos, parseSaldos, calcularSaldos, itemsPermitidos};
+module.exports = {MOV_ID, BUD_ID, BUD_TAB, SEGUIR, ESPECIALES, crearCookie, autenticado, iguales, json, hojas, q, listarMeses, leerValores, parsePresupuesto, parseVencimientos, parseMovimientos, parseSaldos, calcularSaldos, itemsPermitidos};
