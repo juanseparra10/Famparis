@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const S = {mes: null, meses: [], pres: [], mov: [], items: [], especiales: [], v: null, tab: 'metricas', fMov: 'todos', fPres: 'todos', pendiente: false, guardando: 0};
+  const S = {saldos: [], mes: null, meses: [], pres: [], mov: [], items: [], especiales: [], v: null, tab: 'metricas', fMov: 'todos', fPres: 'todos', pendiente: false, guardando: 0};
   const nf = new Intl.NumberFormat('es-CO', {maximumFractionDigits: 0});
   const pf = new Intl.NumberFormat('es-CO', {minimumFractionDigits: 1, maximumFractionDigits: 1});
   const money = (v) => (v == null || isNaN(v) ? '—' : (v < 0 ? '−' : '') + '$' + nf.format(Math.abs(v)));
@@ -30,7 +30,7 @@
       if (!r.ok) throw new Error(d.error || 'Error');
       vivo(true);
       if (d.unchanged) return;
-      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = d.movimientos; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
+      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = d.movimientos; S.saldos = d.saldos || []; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
       $('login').hidden = true; $('fam').hidden = false;
       if (document.activeElement && document.activeElement.classList.contains('catsel')) { S.pendiente = true; return; }
       render();
@@ -96,6 +96,8 @@
     $('sRevN').textContent = res.por_revisar;
     $('ultima').textContent = res.ultima ? new Date(res.ultima + 'T00:00:00Z').toLocaleDateString('es-CO', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}) + (res.ultima_hora ? ' · ' + res.ultima_hora : '') : '—';
 
+    renderSaldos();
+
     // Alertas
     const al = cons.filter((c) => c.nivel >= 50).sort((a, b) => (b.pct == null ? 1e9 : b.pct) - (a.pct == null ? 1e9 : a.pct));
     $('listaAlertas').replaceChildren(...(al.length ? al.map((c) => {
@@ -119,6 +121,28 @@
 
     renderMov(cons, kind);
     renderPres(cons);
+  }
+
+  function renderSaldos() {
+    const lista = $('listaSaldos'); const c = S.saldos || [];
+    if (!c.length) {
+      $('sNeto').textContent = '—'; $('sCuentas').textContent = '—'; $('sTarjetas').textContent = '—';
+      lista.replaceChildren(msg('Aún no hay saldos. Agrégalos en la pestaña «Saldos» de la hoja de movimientos.'));
+      $('notaSaldos').textContent = ''; return;
+    }
+    const suma = (t) => c.filter((x) => x.tipo === t).reduce((a, x) => a + x.actual, 0);
+    $('sCuentas').textContent = money(suma('Cuenta') + suma('Efectivo')); $('sTarjetas').textContent = money(suma('Tarjeta'));
+    $('sNeto').textContent = money(suma('Cuenta') + suma('Efectivo') + suma('Tarjeta'));
+    const fmtF = (f, hh) => new Date(f + 'T00:00:00Z').toLocaleDateString('es-CO', {day: 'numeric', month: 'short', timeZone: 'UTC'}) + (hh ? ' ' + hh : '');
+    lista.replaceChildren(...c.map((x) => {
+      const row = h('div', 'row'); const g = h('div', 'grow');
+      g.appendChild(h('div', 't1', x.cuenta));
+      g.appendChild(h('div', 't2', 'Saldo del ' + fmtF(x.fecha, x.hora) + ': ' + money(x.base) + (x.movimientos ? ' · ' + x.movimientos + ' mov. después' : '')));
+      row.appendChild(g);
+      row.appendChild(h('div', 'amt num' + (x.actual < 0 ? ' neg' : ''), money(x.actual)));
+      return row;
+    }));
+    $('notaSaldos').textContent = 'Estimado: saldo que registraste más los movimientos que llegaron después. Si no ves un gasto, el saldo no lo descuenta. Para corregirlo, actualiza la pestaña «Saldos» de la hoja.';
   }
 
   function renderMov(cons, kind) {
@@ -197,6 +221,32 @@
       $('estadoGuardar').textContent = e.message || 'No se pudo guardar el cambio.';
     } finally { S.guardando--; }
   }
+
+  /* ---------- Gasto manual en efectivo ---------- */
+  const hoyLocal = () => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return {f: d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), h: p(d.getHours()) + ':' + p(d.getMinutes())}; };
+  function abrirManual() {
+    const it = $('mItem'); it.replaceChildren(new Option('Elige el ítem del presupuesto', ''));
+    (S.items || []).forEach(([g, its]) => { const og = document.createElement('optgroup'); og.label = g; its.forEach((x) => og.appendChild(new Option(x, x))); it.appendChild(og); });
+    const og2 = document.createElement('optgroup'); og2.label = 'Sin ítem'; (S.especiales || []).filter((e) => e !== 'Efectivo').forEach((e) => og2.appendChild(new Option(e, e))); it.appendChild(og2);
+    const t = hoyLocal(); $('mFecha').value = t.f; $('mHora').value = t.h; $('mDesc').value = ''; $('mMonto').value = '';
+    $('formManual').hidden = false; $('btnManual').hidden = true; $('mMonto').focus();
+  }
+  function cerrarManual() { $('formManual').hidden = true; $('btnManual').hidden = false; }
+  $('btnManual').addEventListener('click', abrirManual);
+  $('mCancel').addEventListener('click', cerrarManual);
+  $('formManual').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = $('mGuardar'); btn.disabled = true; $('estadoGuardar').textContent = 'Guardando…';
+    try {
+      const r = await fetch('/api/agregar', {method: 'POST', headers: {'content-type': 'application/json'}, credentials: 'same-origin', body: JSON.stringify({titular: $('mQuien').value, monto: Number($('mMonto').value), descripcion: $('mDesc').value, categoria: $('mItem').value, fecha: $('mFecha').value, hora: $('mHora').value})});
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { mostrarLogin(); return; }
+      if (!r.ok) throw new Error(d.error || 'No se pudo guardar');
+      $('estadoGuardar').textContent = 'Gasto guardado en la hoja.';
+      cerrarManual(); S.v = null; cargar(true);
+    } catch (e) { $('estadoGuardar').textContent = e.message || 'No se pudo guardar el gasto.'; }
+    finally { btn.disabled = false; }
+  });
 
   async function confirmar(m, btn) {
     btn.disabled = true; $('estadoGuardar').textContent = 'Guardando…';

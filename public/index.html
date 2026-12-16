@@ -48,6 +48,14 @@
 .t2 { font-size: 12.5px; color: var(--color-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .amt { font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
 .amt.in { color: var(--color-ok); }
+.btn { font: inherit; font-size: 15px; font-weight: 600; border: 0; border-radius: 12px; padding: 10px 14px; background: var(--color-fg); color: var(--color-bg); cursor: pointer; margin: 8px 0 4px; }
+.btn.sec { background: color-mix(in srgb, var(--color-fg) 10%, transparent); color: var(--color-fg); }
+.btn:disabled { opacity: .5; }
+#formManual { margin: 10px 0 6px; display: grid; gap: 8px; }
+#formManual[hidden] { display: none; }
+.frow { display: flex; gap: 8px; } .frow > * { flex: 1; min-width: 0; }
+.fld { font: inherit; font-size: 16px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg); width: 100%; box-sizing: border-box; }
+.amt.neg { color: var(--color-bad); }
 .amt.mute { color: var(--color-fg-muted); }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c, var(--color-ok)); flex: none; }
 .rowv { display: block; padding: 12px 14px; }
@@ -121,6 +129,15 @@ select.dash-select#filtroMes { font: inherit; font-size: 15px; border: 1px solid
   </header>
 
   <section class="tab" id="metricas">
+    <h2 style="margin-top:8px">Saldos actuales</h2>
+    <div class="card hero" id="saldosHero">
+      <p class="label">Posición neta (cuentas menos tarjetas)</p>
+      <p class="big" id="sNeto">—</p>
+      <div class="pill-line"><span>Cuentas <b class="num" id="sCuentas">—</b></span><span>Tarjetas <b class="num" id="sTarjetas">—</b></span></div>
+    </div>
+    <div class="list" style="margin-top:12px" id="listaSaldos"></div>
+    <p class="note" id="notaSaldos"></p>
+
     <div class="card hero" id="hero">
       <p class="label">Consumido del presupuesto del mes</p>
       <p class="big" id="heroPct">—</p>
@@ -136,7 +153,7 @@ select.dash-select#filtroMes { font: inherit; font-size: 15px; border: 1px solid
     </div>
     <div class="list" style="margin-top:12px" id="listaAlertas"></div>
 
-    <h2>Saldos del mes</h2>
+    <h2>Resumen del mes</h2>
     <div class="list">
       <div class="row"><div class="grow">Disponible del presupuesto</div><div class="amt num" id="sDisp">—</div></div>
       <div class="row"><div class="grow">Ingresos registrados</div><div class="amt num in" id="sIng">—</div></div>
@@ -145,7 +162,7 @@ select.dash-select#filtroMes { font: inherit; font-size: 15px; border: 1px solid
       <div class="row"><div class="grow">Por clasificar<div class="t2"><span id="sSinN">—</span> movimientos sin ítem</div></div><div class="amt num" id="sSin">—</div></div>
       <div class="row"><div class="grow">Clasificación provisional<div class="t2"><span id="sRevN">—</span> movimientos marcados «Revisar»</div></div></div>
     </div>
-    <p class="note">Disponible = presupuesto de los ítems que se siguen menos lo ya clasificado. No son saldos bancarios.</p>
+    <p class="note">Disponible = presupuesto de los ítems que se siguen menos lo ya clasificado. No son los saldos de las cuentas.</p>
 
     <h2>Por grupo</h2>
     <div class="list" id="listaGrupos"></div>
@@ -158,6 +175,15 @@ select.dash-select#filtroMes { font: inherit; font-size: 15px; border: 1px solid
       <button type="button" data-f="pend" aria-pressed="false">Por clasificar</button>
       <button type="button" data-f="rev" aria-pressed="false">A revisar</button>
     </div>
+    <button type="button" class="btn" id="btnManual">+ Gasto en efectivo</button>
+    <form class="card" id="formManual" hidden>
+      <div class="frow"><select class="dash-select fld" id="mQuien" aria-label="Efectivo de"><option value="JS">Efectivo JS</option><option value="Paula">Efectivo Paula</option></select>
+        <input class="fld" type="number" id="mMonto" inputmode="numeric" min="1" step="1" placeholder="Monto" aria-label="Monto" required></div>
+      <input class="fld full" type="text" id="mDesc" maxlength="120" placeholder="¿En qué se gastó?" aria-label="Descripción" required>
+      <select class="dash-select fld full" id="mItem" aria-label="Ítem del presupuesto"></select>
+      <div class="frow"><input class="fld" type="date" id="mFecha" aria-label="Fecha" required><input class="fld" type="time" id="mHora" aria-label="Hora"></div>
+      <div class="frow"><button type="button" class="btn sec" id="mCancel">Cancelar</button><button type="submit" class="btn" id="mGuardar">Guardar gasto</button></div>
+    </form>
     <p class="note" id="estadoGuardar" aria-live="polite"></p>
     <div id="listaMov"></div>
   </section>
