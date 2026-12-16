@@ -78,6 +78,11 @@ button.chip.ok:hover { background: color-mix(in srgb, var(--color-fg) 9%, transp
 .seg button { flex: 1; border: 0; background: none; padding: 6px 8px; border-radius: 8px; font: inherit; font-size: 13px; color: var(--color-fg); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--color-bg); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
 .msg { padding: 16px; color: var(--color-fg-muted); text-align: center; }
+.pbar { height: 10px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--pc, var(--color-warn)) 38%, transparent); margin: 6px 0 2px; }
+.pbar i { display: block; height: 100%; width: var(--w, 0%); background: var(--color-ok); border-radius: inherit; }
+.pbar.vencido { --pc: var(--color-bad); } .pbar.pronto { --pc: color-mix(in srgb, var(--color-warn) 50%, var(--color-bad)); } .pbar.pagado { --pc: var(--color-ok); }
+.pleg { display: flex; gap: 14px; font-size: 12.5px; color: var(--color-fg-muted); margin: 8px 4px 0; }
+.pleg span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; background: var(--k); }
 .gh2 { font-size: 12.5px; color: var(--color-fg-muted); margin: 12px 6px 5px; font-variant-numeric: tabular-nums; }
 .gh { font-size: 13px; font-weight: 600; color: var(--color-fg-muted); margin: 20px 4px 6px; }
 .note { font-size: 12.5px; color: var(--color-fg-muted); margin: 8px 4px 0; }
@@ -209,7 +214,9 @@ select.dash-select#filtroMes { font: inherit; font-size: 15px; border: 1px solid
   <section class="tab" id="pagos" hidden>
     <h2 style="margin-top:8px">Pagos de la casa</h2>
     <div class="card hero"><p class="label">Pendiente por pagar este mes</p><p class="big" id="pgTotal">—</p>
-      <div class="pill-line"><span id="pgEstado">—</span><span>Solo gastos de la casa</span></div></div>
+      <div class="pill-line"><span id="pgEstado">—</span><span>Solo gastos de la casa</span></div>
+      <div class="pbar" id="pgBarra" role="img" aria-label="Avance de los pagos de la casa"></div>
+      <div class="pleg"><span style="--k:var(--color-ok)">Pagado</span><span style="--k:var(--color-warn)">Pendiente</span><span style="--k:var(--color-bad)">Vencido</span></div></div>
     <h2>Alertas de pago</h2>
     <div class="list" id="pgAlertas"></div>
     <div id="pgListas"></div>

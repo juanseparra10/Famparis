@@ -286,6 +286,13 @@
     const hoy = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10); // hora de Colombia
     const P = Calc.pagos(cons, S.mov, S.venc, hoy, S.mes);
     $('pgTotal').textContent = money(P.pendiente);
+    const pbar = (pagado, asignado, estado) => {
+      const b = h('div', 'pbar ' + (estado || '')); const i = document.createElement('i');
+      i.style.setProperty('--w', (asignado > 0 ? Math.max(0, Math.min(100, pagado / asignado * 100)) : 0) + '%'); b.appendChild(i); return b;
+    };
+    const peor = (its) => its.some((i) => i.estado === 'vencido') ? 'vencido' : its.some((i) => i.estado === 'pronto') ? 'pronto' : (its.every((i) => i.estado === 'pagado') ? 'pagado' : '');
+    const pagadoTot = P.pagadores.reduce((a, x) => a + x.pagado, 0);
+    const nb = $('pgBarra'); nb.className = 'pbar ' + peor([].concat(...P.pagadores.map((x) => x.items))); nb.replaceChildren(pbar(pagadoTot, P.asignado, '').firstChild);
     const todos = [].concat(...P.pagadores.map((x) => x.items.map((i) => Object.assign({}, i, {quien: x.nombre}))));
     const atras = todos.filter((i) => i.estado === 'vencido').length; const pronto = todos.filter((i) => i.estado === 'pronto').length;
     $('pgEstado').textContent = atras ? atras + ' pago(s) vencido(s)' : pronto ? pronto + ' por vencer en 3 días o menos' : 'Sin pagos urgentes';
@@ -300,12 +307,12 @@
       const pend = x.items.filter((i) => i.pendiente > 0).sort((a, b) => b.pendiente - a.pendiente);
       const box = h('div', 'list');
       box.append(...(pend.length ? pend.map((i) => {
-        const row = h('div', 'row' + (i.estado === 'vencido' ? ' n100' : i.estado === 'pronto' ? ' n75' : ''));
-        const g = h('div', 'grow'); g.appendChild(h('div', 't1', i.item));
-        g.appendChild(h('div', 't2 num', 'Pagado ' + money(i.pagado) + ' de ' + money(i.asignado) + ' · ' + txtDia(i)));
-        row.append(g, h('div', 'amt num', money(i.pendiente))); return row;
+        const row = h('div', 'rowv' + (i.estado === 'vencido' ? ' n100' : i.estado === 'pronto' ? ' n75' : ''));
+        const top = h('div', 'top'); top.append(h('span', 'name', i.item), h('span', 'p', money(i.pendiente)));
+        const sub = h('div', 'sub'); sub.append(h('span', null, 'Pagado ' + money(i.pagado) + ' de ' + money(i.asignado)), h('span', null, txtDia(i)));
+        row.append(top, pbar(i.pagado, i.asignado, i.estado), sub); return row;
       }) : [msg('Todo pagado.')]));
-      return [h('div', 'gh', x.nombre + ' · pendiente ' + money(x.pendiente) + ' de ' + money(x.asignado)), box];
+      return [h('div', 'gh', x.nombre + ' · pendiente ' + money(x.pendiente) + ' de ' + money(x.asignado)), pbar(x.pagado, x.asignado, peor(x.items)), box];
     })));
   }
 
