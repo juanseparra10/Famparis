@@ -115,6 +115,65 @@ function parseMovimientos(v) {
   }
   return rows;
 }
+
+/* ---------- Saldos de cuentas y tarjetas ---------- */
+const hhmm = (x) => { const p = String(x == null ? '' : x).split(':'); return p.length >= 2 && p[0].trim() !== '' ? p[0].trim().padStart(2, '0') + ':' + p[1].trim().padStart(2, '0') : ''; };
+function parseSaldos(v) {
+  if (!v || v.length < 2) return [];
+  const head = v[0].map((h) => String(h).trim());
+  const col = (n) => head.indexOf(n);
+  const fecha = (x) => {
+    if (typeof x === 'number') return new Date(Date.UTC(1899, 11, 30) + x * 86400000).toISOString().slice(0, 10);
+    const t = String(x == null ? '' : x).trim();
+    let m = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (m) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+    m = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? m[0] : null;
+  };
+  const num = (x) => (typeof x === 'number' ? x : Number(String(x == null ? '' : x).replace(/[^0-9,\-]/g, '').replace(',', '.')));
+  const out = [];
+  for (let k = 1; k < v.length; k++) {
+    const r = v[k]; const get = (n) => (col(n) < 0 || r[col(n)] == null ? '' : r[col(n)]);
+    const cuenta = String(get('Cuenta')).trim(); const saldo = num(get('Saldo')); const f = fecha(get('Fecha'));
+    if (!cuenta || !isFinite(saldo) || !f) continue;
+    out.push({cuenta, saldo, fecha: f, hora: hhmm(get('Hora')), tipo: /tarjeta/i.test(String(get('Tipo'))) ? 'Tarjeta' : /efectivo/i.test(String(get('Tipo'))) ? 'Efectivo' : 'Cuenta'});
+  }
+  return out;
+}
+function cuentaDe(m) {
+  const b = String(m.banco || '');
+  if (/bancolombia/i.test(b)) return m.titular === 'Paula' ? 'Bancolombia Paula' : 'Bancolombia JS';
+  if (/davibank/i.test(b)) return 'TC DAVIbank';
+  if (/bbva/i.test(b)) return 'TC BBVA';
+  return null;
+}
+function calcularSaldos(base, movs) {
+  return base.map((b) => {
+    let delta = 0; let n = 0;
+    for (const m of movs) {
+      const despues = m.fecha > b.fecha || (m.fecha === b.fecha && hhmm(m.hora) !== '' && hhmm(m.hora) > b.hora);
+      if (!despues) continue;
+      const c = cuentaDe(m);
+      const entrada = /recibid/i.test(m.tipo) || m.categoria === 'Ingreso';
+      let d = 0;
+      if (b.tipo === 'Efectivo') {
+        const quien = /paula/i.test(b.cuenta) ? 'Paula' : 'JS';
+        if (/^efectivo$/i.test(String(m.banco || '')) && m.titular === quien) d = -m.monto;            // gasto manual en efectivo
+        else if (c && /bancolombia/i.test(c) && m.categoria === 'Efectivo' && m.titular === quien) d = m.monto; // retiro
+      } else if (b.tipo === 'Cuenta') {
+        if (c === b.cuenta) d = entrada ? m.monto : -m.monto;
+      } else {
+        if (c === b.cuenta && m.categoria !== 'Pago tarjeta') d = -m.monto;
+        else if (m.categoria === 'Pago tarjeta' && !/davibank|bbva/i.test(String(m.banco || ''))) {
+          const objetivo = /bbva/i.test(m.descripcion) ? 'TC BBVA' : /davibank/i.test(m.descripcion) ? 'TC DAVIbank' : null;
+          if (objetivo === b.cuenta) d = m.monto;
+        }
+      }
+      if (d) { delta += d; n++; }
+    }
+    return {cuenta: b.cuenta, tipo: b.tipo, base: b.saldo, fecha: b.fecha, hora: b.hora, movimientos: n, delta, actual: b.saldo + delta};
+  });
+}
 const itemsPermitidos = () => SEGUIR.reduce((a, [, its]) => a.concat(its), []).concat(ESPECIALES);
 
-module.exports = {MOV_ID, BUD_ID, BUD_TAB, SEGUIR, ESPECIALES, crearCookie, autenticado, iguales, json, hojas, q, listarMeses, leerValores, parsePresupuesto, parseMovimientos, itemsPermitidos};
+module.exports = {MOV_ID, BUD_ID, BUD_TAB, SEGUIR, ESPECIALES, crearCookie, autenticado, iguales, json, hojas, q, listarMeses, leerValores, parsePresupuesto, parseMovimientos, parseSaldos, calcularSaldos, itemsPermitidos};

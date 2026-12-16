@@ -23,7 +23,7 @@ exports.handler = async (event) => {
         {range: `${mes}!J${fila}`, values: [['']]}
       ]}
     });
-    require('./data')._cache.delete(mes);
+    require('./data').limpiar(mes);
     return L.json(200, {ok: true});
   } catch (e) {
     console.error('categorizar', e && e.message);
