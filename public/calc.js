@@ -46,7 +46,7 @@
   }
 
   /* Pagos de la casa: lo asignado a cada pagador (TC DAVIbank, Paula, JS) menos lo ya pagado por él. */
-  function pagos(cons, movs, venc, hoy, mes) {
+  function pagos(cons, movs, venc, hoy, mes, auto) {
     const quien = (m) => {
       const b = String(m.banco || '');
       if (/davibank/i.test(b)) return 'tc';
@@ -71,7 +71,7 @@
       const dia = (venc || {})[c.item] || null; const d = dias(dia);
       for (const x of P) {
         const asignado = c[x.id] || 0; if (!asignado) continue;
-        const pagado = (pag[c.item] || {})[x.id] || 0;
+        const pagado = (auto || {})[c.item] === x.id ? asignado : (pag[c.item] || {})[x.id] || 0;
         const pendiente = Math.max(0, asignado - pagado);
         x.asignado += asignado; x.pagado += Math.min(pagado, asignado); x.pendiente += pendiente;
         const estado = pendiente <= 0 ? 'pagado' : d == null ? 'sinfecha' : d < 0 ? 'vencido' : d <= 3 ? 'pronto' : 'ok';
