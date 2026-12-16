@@ -142,7 +142,7 @@
       g.appendChild(catSelect(m, k, gmap));
       const t2 = h('div', 't2');
       if (m.revisar === 'Sí') t2.appendChild(h('span', 'chip rev', 'Revisar'));
-      t2.appendChild(document.createTextNode([m.hora, m.banco].filter(Boolean).join(' · ')));
+      t2.appendChild(document.createTextNode([m.hora, [m.banco, m.titular].filter(Boolean).join(' ')].filter(Boolean).join(' · ')));
       g.appendChild(t2); row.appendChild(g);
       const entra = m.categoria === 'Ingreso' || m.categoria === 'Interno' || k === 'entrada';
       const mute = m.categoria === 'Pago tarjeta' || m.categoria === 'Interno';
