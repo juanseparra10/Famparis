@@ -94,7 +94,7 @@
     $('sSin').textContent = money(res.sin_clasificar_monto);
     $('sSinN').textContent = res.sin_clasificar_n;
     $('sRevN').textContent = res.por_revisar;
-    $('ultima').textContent = res.ultima ? new Date(res.ultima + 'T00:00:00Z').toLocaleDateString('es-CO', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}) : '—';
+    $('ultima').textContent = res.ultima ? new Date(res.ultima + 'T00:00:00Z').toLocaleDateString('es-CO', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'}) + (res.ultima_hora ? ' · ' + res.ultima_hora : '') : '—';
 
     // Alertas
     const al = cons.filter((c) => c.nivel >= 50).sort((a, b) => (b.pct == null ? 1e9 : b.pct) - (a.pct == null ? 1e9 : a.pct));
@@ -141,7 +141,14 @@
       g.appendChild(h('div', 't1', m.descripcion));
       g.appendChild(catSelect(m, k, gmap));
       const t2 = h('div', 't2');
-      if (m.revisar === 'Sí') t2.appendChild(h('span', 'chip rev', 'Revisar'));
+      if (m.revisar === 'Sí') {
+        if (m.categoria) {
+          const ok = h('button', 'chip rev ok', 'Revisar · ✓ está bien');
+          ok.type = 'button'; ok.title = 'Marcar como revisado';
+          ok.addEventListener('click', () => confirmar(m, ok));
+          t2.appendChild(ok);
+        } else t2.appendChild(h('span', 'chip rev', 'Revisar'));
+      }
       t2.appendChild(document.createTextNode([m.hora, [m.banco, m.titular].filter(Boolean).join(' ')].filter(Boolean).join(' · ')));
       g.appendChild(t2); row.appendChild(g);
       const entra = m.categoria === 'Ingreso' || m.categoria === 'Interno' || k === 'entrada';
@@ -189,6 +196,20 @@
       sel.value = previo; sel.disabled = false;
       $('estadoGuardar').textContent = e.message || 'No se pudo guardar el cambio.';
     } finally { S.guardando--; }
+  }
+
+  async function confirmar(m, btn) {
+    btn.disabled = true; $('estadoGuardar').textContent = 'Guardando…';
+    try {
+      const r = await fetch('/api/categorizar', {method: 'POST', headers: {'content-type': 'application/json'}, credentials: 'same-origin', body: JSON.stringify({mes: S.mes, fila: m.fila, descripcion: m.descripcion, categoria: m.categoria})});
+      const d = await r.json().catch(() => ({}));
+      if (r.status === 401) { mostrarLogin(); return; }
+      if (!r.ok) throw new Error(d.error || 'No se pudo guardar');
+      m.revisar = ''; $('estadoGuardar').textContent = 'Marcado como revisado.';
+      S.pendiente = false; render(); cargar(true);
+    } catch (e) {
+      btn.disabled = false; $('estadoGuardar').textContent = e.message || 'No se pudo guardar el cambio.';
+    }
   }
 
   function renderPres(cons) {

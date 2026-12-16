@@ -40,8 +40,10 @@
     const sin = movimientos.filter((m) => !items.has(m.categoria) && !especiales.includes(m.categoria) && !/recibid/i.test(m.tipo));
     const fechas = movimientos.map((m) => m.fecha).sort();
     const ultima = fechas.length ? fechas[fechas.length - 1] : null;
+    const hhmm = (x) => { const p = String(x || '').split(':'); return p.length >= 2 && p[0] !== '' ? p[0].padStart(2, '0') + ':' + p[1].padStart(2, '0') : ''; };
+    const ultima_hora = ultima ? movimientos.filter((m) => m.fecha === ultima).map((m) => hhmm(m.hora)).filter(Boolean).sort().pop() || '' : '';
     return {
-      ultima, presupuesto, gastado, pct, nivel: pct == null ? 0 : nivelDe(pct),
+      ultima, ultima_hora, presupuesto, gastado, pct, nivel: pct == null ? 0 : nivelDe(pct),
       disponible: presupuesto - gastado,
       ingresos: suma(movimientos.filter((m) => m.categoria === 'Ingreso')),
       efectivo: suma(movimientos.filter((m) => m.categoria === 'Efectivo')),
