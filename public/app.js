@@ -62,6 +62,24 @@
     } catch (e) { $('loginErr').textContent = 'Sin conexión'; }
   });
 
+  /* ---------- Traer movimientos de los correos (tarea de Claude) ---------- */
+  $('btnActualizar').addEventListener('click', async () => {
+    const b = $('btnActualizar'); const est = $('estadoActualizar');
+    b.disabled = true; est.textContent = 'Pidiendo la actualización…';
+    try {
+      const r = await fetch('/api/actualizar', {method: 'POST', credentials: 'same-origin'});
+      if (r.status === 401) { mostrarLogin(); return; }
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'No pude pedir la actualización');
+      est.textContent = 'Listo. Claude está leyendo los correos: los movimientos nuevos aparecen solos en 1 o 2 minutos.';
+      setTimeout(() => { b.disabled = false; }, 120000);
+      return;
+    } catch (e) {
+      est.textContent = e && e.message ? e.message : 'Sin conexión';
+    }
+    b.disabled = false;
+  });
+
   /* ---------- Render ---------- */
   function render() {
     const cons = Calc.consumo(S.pres, S.mov);
