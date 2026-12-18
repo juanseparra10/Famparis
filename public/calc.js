@@ -13,7 +13,7 @@
       const g = gastos[p.item] || 0;
       const pct = p.presupuesto > 0 ? Math.round((g / p.presupuesto) * 1000) / 10 : null;
       const nivel = p.presupuesto > 0 ? nivelDe(pct) : (g > 0 ? 100 : 0);
-      return {item: p.item, grupo: p.grupo, seccion: p.seccion, tc: p.tc || 0, paula: p.paula || 0, js: p.js || 0, presupuesto: p.presupuesto, gastado: g, pct, nivel, disponible: p.presupuesto - g, movimientos: cuenta[p.item] || 0};
+      return {item: p.item, grupo: p.grupo, seccion: p.seccion, tipo: p.tipo || 'Variable', prioridad: p.prioridad || 'Want', tc: p.tc || 0, paula: p.paula || 0, js: p.js || 0, presupuesto: p.presupuesto, gastado: g, pct, nivel, disponible: p.presupuesto - g, movimientos: cuenta[p.item] || 0};
     });
   }
 
@@ -106,6 +106,86 @@
     };
   }
 
-  const api = {consumo, grupos, secciones, pagos, resumen};
+  /* ---------- Asesor ----------
+     Responde "¿qué puedo gastar hoy sin afectar los compromisos?".
+     - Compromiso: ítem Must o Fijo (no negociable o mismo valor cada mes). Lo que falta por pagar se aparta.
+     - Gastable: ítem Variable y Need/Want, que no sea ahorro ni inversión.
+     - Presupuesto libre de cada bolsa (Familia, JS, Paula) = lo que queda en sus ítems gastables menos lo que ya se pasaron sus ítems.
+     - Caja hasta el sueldo = cuentas + efectivo − lo que hay que pagar de las tarjetas − compromisos pendientes del mes.
+     - Lo que se puede gastar = el menor entre el presupuesto libre y la caja. */
+  const BOLSAS = ['Familia', 'JS', 'Paula'];
+  const esAhorro = (c) => /^(ahorro|inversiones)/i.test(c.grupo);
+  const esCompromiso = (c) => c.prioridad === 'Must' || c.tipo === 'Fijo';
+  const esGastable = (c) => !esAhorro(c) && !esCompromiso(c);
+  const ordenRecorte = (c) => (c.prioridad === 'Want' ? 0 : 1);
+
+  function asesor(cons, saldos, auto, hoy) {
+    auto = auto || {}; saldos = saldos || [];
+    const compromisos = cons.filter(esCompromiso).map((c) => ({item: c.item, grupo: c.grupo, seccion: c.seccion, tipo: c.tipo, prioridad: c.prioridad, pendiente: auto[c.item] ? 0 : Math.max(0, c.disponible)})).filter((c) => c.pendiente > 0).sort((a, b) => b.pendiente - a.pendiente);
+    const compromisosPend = compromisos.reduce((a, c) => a + c.pendiente, 0);
+    const cuentas = saldos.filter((x) => x.tipo !== 'Tarjeta').reduce((a, x) => a + x.actual, 0);
+    const tarjetas = saldos.filter((x) => x.tipo === 'Tarjeta').map((x) => ({cuenta: x.cuenta, aPagar: x.proximo != null ? x.proximo : Math.max(0, -x.actual), deuda: Math.max(0, -x.actual), conProximo: x.proximo != null}));
+    const tarjetasAPagar = tarjetas.reduce((a, x) => a + x.aPagar, 0);
+    const hayCaja = saldos.length > 0;
+    const caja = hayCaja ? cuentas - tarjetasAPagar - compromisosPend : null;
+    // Sin «Próximo pago» de alguna tarjeta, la caja usa la deuda total (con diferidos): se muestra, pero no limita ni pide recortes.
+    const cajaManda = hayCaja && tarjetas.every((t) => t.conProximo);
+    const finMes = hoy ? new Date(Date.UTC(+hoy.slice(0, 4), +hoy.slice(5, 7), 0)).getUTCDate() : 30;
+    const diasRestantes = hoy ? Math.max(1, finMes - Number(hoy.slice(8, 10)) + 1) : null;
+    const bolsas = BOLSAS.map((b) => {
+      const items = cons.filter((c) => c.seccion === b);
+      const gastables = items.filter(esGastable).map((c) => ({item: c.item, grupo: c.grupo, prioridad: c.prioridad, presupuesto: c.presupuesto, gastado: c.gastado, queda: Math.max(0, c.disponible)}));
+      const restante = gastables.reduce((a, c) => a + c.queda, 0);
+      const pasados = items.filter((c) => c.disponible < 0 && !esAhorro(c)).map((c) => ({item: c.item, exceso: -c.disponible})).sort((a, b) => b.exceso - a.exceso);
+      const exceso = pasados.reduce((a, c) => a + c.exceso, 0);
+      const libre = restante - exceso;
+      const puede = Math.max(0, cajaManda ? Math.min(libre, caja) : libre);
+      return {bolsa: b, gastables, restante, pasados, exceso, libre, puede, limitaCaja: cajaManda && caja < libre};
+    });
+    // Qué recortar: primero lo variable "Want", luego lo variable "Need", hasta cubrir lo que falta.
+    const faltaPres = bolsas.reduce((a, x) => a + Math.max(0, -x.libre), 0);
+    const faltaCaja = cajaManda ? Math.max(0, -caja) : 0;
+    const falta = faltaPres + faltaCaja;
+    // Cada bolsa cubre lo suyo con sus propios variables; lo que falte en la caja se cubre con lo que sobre de todas.
+    const orden = (arr) => arr.slice().sort((a, b) => ordenRecorte(a) - ordenRecorte(b) || b.queda - a.queda);
+    const recortes = []; let cubierto = 0; const usados = new Set();
+    for (const x of bolsas) {
+      let necesita = Math.max(0, -x.libre);
+      for (const g of orden(x.gastables.filter((g) => g.queda > 0))) {
+        if (necesita <= 0) break; recortes.push(Object.assign({bolsa: x.bolsa}, g)); usados.add(g.item); cubierto += g.queda; necesita -= g.queda;
+      }
+    }
+    let necesitaCaja = faltaCaja;
+    for (const g of orden([].concat(...bolsas.map((x) => x.gastables.filter((g) => g.queda > 0 && !usados.has(g.item)).map((g) => Object.assign({bolsa: x.bolsa}, g)))))) {
+      if (necesitaCaja <= 0) break; recortes.push(g); cubierto += g.queda; necesitaCaja -= g.queda;
+    }
+    return {bolsas, compromisos, compromisosPend, cuentas, tarjetas, tarjetasAPagar, caja, hayCaja, cajaManda, falta, faltaPres, faltaCaja, recortes, cubierto, diasRestantes,
+      porDia: cajaManda && diasRestantes ? Math.max(0, caja) / diasRestantes : null};
+  }
+
+  /* "¿Puedo gastar X en tal ítem?" → {nivel: 'si'|'ojo'|'no', texto}. */
+  function puedoGastar(A, cons, item, monto) {
+    const c = cons.find((x) => x.item === item);
+    if (!c || !(monto > 0)) return null;
+    const b = A.bolsas.find((x) => x.bolsa === c.seccion) || {libre: 0};
+    const queda = Math.max(0, c.disponible);
+    if (A.cajaManda && monto > A.caja) {
+      return {nivel: 'no', texto: A.caja > 0 ? 'No sin afectar compromisos: después de tarjetas y pagos fijos del mes solo quedan ' + fmt(A.caja) + ' hasta el sueldo.' : 'No: hoy la plata de las cuentas no alcanza para las tarjetas y los compromisos del mes. Cualquier gasto extra sale del próximo mes o del ahorro.'};
+    }
+    const avisoCaja = A.hayCaja && !A.cajaManda && monto > A.caja ? ' Ojo: con la deuda total de las tarjetas la caja no alcanza; llena «Próximo pago» en «Saldos» para saberlo con certeza.' : '';
+    const libreBolsa = Math.max(0, b.libre);
+    if (monto <= queda && monto > libreBolsa) {
+      return libreBolsa <= 0
+        ? {nivel: 'no', texto: 'Mejor no: aunque quedan ' + fmt(queda) + ' en ' + item + ', ' + c.seccion + ' ya se pasó en otros ítems y ese dinero hace falta para cubrirlo.'}
+        : {nivel: 'ojo', texto: 'Solo hasta ' + fmt(libreBolsa) + ': quedan ' + fmt(queda) + ' en ' + item + ', pero ' + c.seccion + ' ya se pasó en otros ítems.' + avisoCaja};
+    }
+    if (monto <= queda) return {nivel: avisoCaja ? 'ojo' : 'si', texto: 'Sí según el presupuesto: te quedan ' + fmt(queda) + ' en ' + item + ' y no tocas ningún compromiso.' + avisoCaja};
+    if (esCompromiso(c) && monto <= queda + Math.max(0, b.libre)) return {nivel: 'ojo', texto: 'Sí, pero ' + item + ' se pasa en ' + fmt(monto - queda) + '. Compénsalo gastando menos en los variables de ' + c.seccion + '.' + avisoCaja};
+    if (monto <= Math.max(0, b.libre)) return {nivel: 'ojo', texto: 'Sí, pero ' + item + ' se pasa en ' + fmt(monto - queda) + '. Lo cubres dejando de gastar eso en otros variables de ' + c.seccion + ' (quedan ' + fmt(b.libre) + ' en total).' + avisoCaja};
+    return {nivel: 'no', texto: 'No: te pasarías ' + fmt(monto - Math.max(0, b.libre)) + ' del presupuesto variable de ' + c.seccion + '. Solo puedes gastar hasta ' + fmt(Math.max(queda, Math.max(0, b.libre))) + '.'};
+  }
+  const fmt = (v) => '$' + new Intl.NumberFormat('es-CO', {maximumFractionDigits: 0}).format(Math.round(v));
+
+  const api = {consumo, grupos, secciones, pagos, resumen, asesor, puedoGastar, esCompromiso, esGastable};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : this);

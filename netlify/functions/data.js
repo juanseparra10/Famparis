@@ -18,7 +18,7 @@ async function movimientosDe(mes) {
 async function saldos(meses) {
   if (saldosCache.v && Date.now() - saldosCache.t < TTL) return saldosCache.v;
   let base = [];
-  try { base = L.parseSaldos(await L.leerValores(L.MOV_ID, 'Saldos!A1:E20')); } catch (e) { console.error('saldos', e && e.message); }
+  try { base = L.parseSaldos(await L.leerValores(L.MOV_ID, 'Saldos!A1:F20')); } catch (e) { console.error('saldos', e && e.message); }
   let cuentas = [];
   if (base.length) {
     const desde = base.map((b) => b.fecha.slice(0, 7)).sort()[0];

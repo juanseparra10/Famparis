@@ -161,7 +161,70 @@
     renderMov(cons, kind);
     renderPres(cons, grp);
     renderPagos(cons);
+    renderAsesor(cons);
   }
+
+  /* ---------- Asesor ---------- */
+  const hoyCo = () => new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10); // hora de Colombia
+  function renderAsesor(cons) {
+    const hoy = hoyCo(); const mesHoy = hoy.slice(0, 7);
+    const A = Calc.asesor(cons, S.saldos, S.auto, S.mes === mesHoy ? hoy : null);
+    S.asesor = {A, cons};
+    $('asAviso').textContent = S.mes === mesHoy ? '' : 'Estás viendo ' + mesTxt(S.mes) + '. El asesor sirve para el mes en curso: cambia al mes actual arriba.';
+    const fam = A.bolsas.find((b) => b.bolsa === 'Familia');
+    const nivel = (b) => (b.puede <= 0 ? 100 : b.limitaCaja || b.libre < b.restante ? 75 : 0);
+    $('asHero').className = 'card hero n' + nivel(fam);
+    $('asFam').textContent = money(fam.puede);
+    $('asFamEstado').textContent = fam.puede <= 0 ? (A.cajaManda && A.caja <= 0 ? 'No hay caja: no gastes en variables' : 'Presupuesto variable agotado') : fam.limitaCaja ? 'Limitado por la caja, no por el presupuesto' : fam.exceso > 0 ? 'Ya descontado lo que se pasó' : 'Sin afectar compromisos';
+    $('asPorDia').textContent = A.porDia != null && A.caja > 0 ? '≈ ' + money(A.porDia) + ' por día hasta fin de mes' : '';
+    $('asPersonal').replaceChildren(...A.bolsas.filter((b) => b.bolsa !== 'Familia').map((b) => {
+      const row = h('div', 'row n' + nivel(b)); row.appendChild(h('span', 'dot'));
+      const g = h('div', 'grow'); g.appendChild(h('div', 't1', 'Personal ' + b.bolsa));
+      g.appendChild(h('div', 't2', b.exceso > 0 ? 'Quedan ' + money(b.restante) + ' en variables, menos ' + money(b.exceso) + ' que ya se pasó' : 'Quedan ' + money(b.restante) + ' en sus variables' + (b.limitaCaja ? ' · limitado por la caja' : '')));
+      row.append(g, h('div', 'amt num', money(b.puede))); return row;
+    }));
+
+    // Selector de "¿Puedo gastar?"
+    const sel = $('pItem'); const previo = sel.value;
+    const opciones = A.bolsas.map((b) => [b.bolsa, cons.filter((c) => c.seccion === b.bolsa && !/^(ahorro|inversiones)/i.test(c.grupo))]);
+    if (!sel.options.length || sel.dataset.v !== S.v) {
+      sel.dataset.v = S.v;
+      sel.replaceChildren(new Option('¿En qué?', ''), ...opciones.map(([b, its]) => { const og = document.createElement('optgroup'); og.label = b === 'Familia' ? 'Familia' : 'Personal ' + b; its.forEach((c) => og.appendChild(new Option(c.item, c.item))); return og; }));
+      sel.value = previo;
+    }
+
+    // Qué recortar
+    $('asRecortes').replaceChildren(...(A.falta <= 0 ? [msg('Nada por ahora: los compromisos están cubiertos y ningún bloque se pasó.')] : [
+      (() => { const r = h('div', 'row n100'); r.appendChild(h('span', 'dot')); const g = h('div', 'grow'); g.appendChild(h('div', 't1', 'Hay que cubrir ' + money(A.falta)));
+        g.appendChild(h('div', 't2', [A.faltaPres > 0 ? money(A.faltaPres) + ' que se pasaron del presupuesto' : '', A.faltaCaja > 0 ? money(A.faltaCaja) + ' que faltan en la caja' : ''].filter(Boolean).join(' + ')));
+        g.appendChild(h('div', 't2', A.recortes.length ? 'No gastes lo que queda en estos ítems, en este orden:' : 'Ya no quedan variables para recortar: tocaría usar ahorro o pasar al próximo mes.')); r.appendChild(g); return r; })(),
+      ...A.recortes.map((c) => { const r = h('div', 'row'); const g = h('div', 'grow'); const t = h('div', 't1', c.item); t.appendChild(h('span', 'prio ' + c.prioridad, c.prioridad)); g.appendChild(t);
+        g.appendChild(h('div', 't2', (c.bolsa === 'Familia' ? 'Familia' : 'Personal ' + c.bolsa) + ' · gastado ' + money(c.gastado) + ' de ' + money(c.presupuesto))); r.append(g, h('div', 'amt num', money(c.queda))); return r; }),
+      ...(A.recortes.length && A.cubierto < A.falta ? [msg('Aun congelando todo esto faltan ' + money(A.falta - A.cubierto) + '.')] : [])
+    ]));
+
+    // Caja hasta el sueldo
+    const linea = (txt, sub, v, cls) => { const r = h('div', 'row'); const g = h('div', 'grow'); g.appendChild(h('div', 't1', txt)); if (sub) g.appendChild(h('div', 't2', sub)); r.append(g, h('div', 'amt num ' + (cls || ''), v)); return r; };
+    if (!A.hayCaja) { $('asCaja').replaceChildren(msg('Sin saldos: agrégalos en la pestaña «Saldos» de la hoja para que el asesor sepa cuánta plata hay de verdad.')); $('asNotaCaja').textContent = ''; }
+    else {
+      $('asCaja').replaceChildren(
+        linea('Cuentas y efectivo', 'Saldo estimado hoy', money(A.cuentas)),
+        ...A.tarjetas.map((t) => linea('− ' + t.cuenta, t.conProximo ? 'Próximo pago' : 'Deuda total (falta «Próximo pago»)', '−' + money(t.aPagar), 'neg')),
+        linea('− Compromisos pendientes', A.compromisos.length + ' ítems Must o Fijo sin pagar', '−' + money(A.compromisosPend), 'neg'),
+        linea('Libre hasta el sueldo', null, money(A.caja), 'res' + (A.caja < 0 ? ' neg' : ' in')));
+      $('asNotaCaja').textContent = !A.cajaManda ? 'Falta el «Próximo pago» de alguna tarjeta, así que uso su deuda total (incluye diferidos) y por eso la caja todavía no limita lo que puedes gastar. Escribe en la pestaña «Saldos» (columna F) cuánto hay que pagar de cada tarjeta este mes y el asesor usará la plata real.' : 'Las tarjetas cuentan con lo que hay que pagar este mes (columna «Próximo pago» de «Saldos»).';
+    }
+    $('asCompromisos').replaceChildren(...(A.compromisos.length ? A.compromisos.map((c) => { const r = h('div', 'row'); const g = h('div', 'grow'); const t = h('div', 't1', c.item); t.appendChild(h('span', 'prio ' + c.prioridad, c.prioridad)); g.appendChild(t);
+      g.appendChild(h('div', 't2', c.tipo + ' · ' + (c.seccion === 'Familia' ? c.grupo : 'Personal ' + c.seccion))); r.append(g, h('div', 'amt num', money(c.pendiente))); return r; }) : [msg('Todos los compromisos del mes están pagados.')]));
+  }
+  $('formPuedo').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const out = $('pRespuesta'); if (!S.asesor) return;
+    const r = Calc.puedoGastar(S.asesor.A, S.asesor.cons, $('pItem').value, Number($('pMonto').value));
+    if (!r) { out.style.removeProperty('--c'); out.textContent = 'Escribe el monto y elige en qué.'; return; }
+    out.style.setProperty('--c', r.nivel === 'si' ? 'var(--color-ok)' : r.nivel === 'ojo' ? 'var(--color-warn)' : 'var(--color-bad)');
+    out.replaceChildren(h('b', null, r.nivel === 'si' ? '✓ ' : r.nivel === 'ojo' ? '⚠ ' : '✗ '), document.createTextNode(r.texto));
+  });
 
   function renderSaldos() {
     const lista = $('listaSaldos'); const c = S.saldos || [];
@@ -369,7 +432,7 @@
   }
 
   /* ---------- Controles ---------- */
-  const TABS = ['metricas', 'movimientos', 'pagos', 'presupuestos'];
+  const TABS = ['metricas', 'movimientos', 'pagos', 'asesor', 'presupuestos'];
   const botones = Array.from(document.querySelectorAll('.tabbar button'));
   function mostrar(id) {
     S.tab = id;

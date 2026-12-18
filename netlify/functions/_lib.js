@@ -4,6 +4,12 @@ const crypto = require('crypto');
 const MOV_ID = process.env.MOV_SHEET_ID || '1f52iUZs9tK6QzvZbtgm10Z_lvMCXOOIzDG0LeZVH9oU';
 const BUD_ID = process.env.BUDGET_SHEET_ID || '11V5eaRgw1JsZgDE0FC0E4QQ6J3t28AatC3md3iolziE';
 const BUD_TAB = 'Presupuesto famparis';
+/* Tipo (Fijo/Variable) y prioridad (Must/Need/Want) para los ítems personales, que en la hoja no los tienen. */
+const CLASE_DEFECTO = {
+  'Entretenimiento Paula': ['Variable', 'Want'], 'Deporte Paula': ['Variable', 'Need'], 'Seguridad Social Paula': ['Fijo', 'Must'],
+  'Ahorro extra castropol': ['Fijo', 'Must'], 'Ahorro extra Jaya': ['Fijo', 'Must'], 'Ahorro Personal': ['Fijo', 'Must'],
+  'Carro a Paula': ['Fijo', 'Must'], 'Entretenimiento JS': ['Variable', 'Want'], 'Deporte JS': ['Variable', 'Need'], 'Ahorro personal JS': ['Fijo', 'Must']
+};
 const ESPECIALES = ['Ingreso', 'Efectivo', 'Pago tarjeta', 'Interno', 'Fuera del presupuesto'];
 const SEGUIR = [
   ['Casa', ['Cuota Castropol', 'Aporte capital extra castropol', 'Administración Castropol', 'Empleada quincena 1', 'Empleada quincena 2', 'Prestaciones sociales Empleada', 'Epm (1132128)', 'Icloud familia', 'Internet', 'Mercado', 'Netflix', 'Celulares'], 'Familia'],
@@ -81,16 +87,21 @@ function parsePresupuesto(values) {
     const t = String(s == null ? '' : s).replace(/[^0-9,]/g, '').replace(',', '.');
     return t === '' ? NaN : Math.abs(parseFloat(t));
   };
-  const hallado = {}; const asig = {};
+  const hallado = {}; const asig = {}; const clase = {};
   for (const r of values) {
     const nombre = String(r[0] == null ? '' : r[0]).trim();
-    if (nombre && !(nombre in hallado)) { hallado[nombre] = num(r[1]); asig[nombre] = [num(r[4]) || 0, num(r[5]) || 0, num(r[6]) || 0]; }
+    if (nombre && !(nombre in hallado)) {
+      hallado[nombre] = num(r[1]); asig[nombre] = [num(r[4]) || 0, num(r[5]) || 0, num(r[6]) || 0];
+      const t = String(r[2] == null ? '' : r[2]).trim(); const pr = String(r[3] == null ? '' : r[3]).trim();
+      const d = CLASE_DEFECTO[nombre] || ['Variable', 'Want'];
+      clase[nombre] = [/^fijo$/i.test(t) ? 'Fijo' : /^variable$/i.test(t) ? 'Variable' : d[0], /^(must|need|want)$/i.test(pr) ? pr.charAt(0).toUpperCase() + pr.slice(1).toLowerCase() : d[1]];
+    }
   }
   const faltan = []; const rows = [];
   for (const [grupo, items, seccion] of SEGUIR) {
     for (const item of items) {
       if (!(item in hallado) || isNaN(hallado[item])) { faltan.push(item); continue; }
-      rows.push({item, grupo, seccion, presupuesto: hallado[item], tc: asig[item][0], paula: asig[item][1], js: asig[item][2]});
+      rows.push({item, grupo, seccion, presupuesto: hallado[item], tc: asig[item][0], paula: asig[item][1], js: asig[item][2], tipo: clase[item][0], prioridad: clase[item][1]});
     }
   }
   if (faltan.length) throw new Error('No encontré estos ítems en la hoja de presupuesto: ' + faltan.join(', '));
@@ -159,7 +170,8 @@ function parseSaldos(v) {
     const r = v[k]; const get = (n) => (col(n) < 0 || r[col(n)] == null ? '' : r[col(n)]);
     const cuenta = String(get('Cuenta')).trim(); const saldo = num(get('Saldo')); const f = fecha(get('Fecha'));
     if (!cuenta || !isFinite(saldo) || !f) continue;
-    out.push({cuenta, saldo, fecha: f, hora: hhmm(get('Hora')), tipo: /tarjeta/i.test(String(get('Tipo'))) ? 'Tarjeta' : /efectivo/i.test(String(get('Tipo'))) ? 'Efectivo' : 'Cuenta'});
+    const prox = String(get('Próximo pago')).trim() === '' ? null : Math.abs(num(get('Próximo pago')));
+    out.push({cuenta, saldo, fecha: f, hora: hhmm(get('Hora')), proximo: isFinite(prox) ? prox : null, tipo: /tarjeta/i.test(String(get('Tipo'))) ? 'Tarjeta' : /efectivo/i.test(String(get('Tipo'))) ? 'Efectivo' : 'Cuenta'});
   }
   return out;
 }
@@ -194,7 +206,7 @@ function calcularSaldos(base, movs) {
       }
       if (d) { delta += d; n++; }
     }
-    return {cuenta: b.cuenta, tipo: b.tipo, base: b.saldo, fecha: b.fecha, hora: b.hora, movimientos: n, delta, actual: b.saldo + delta};
+    return {cuenta: b.cuenta, tipo: b.tipo, proximo: b.proximo == null ? null : b.proximo, base: b.saldo, fecha: b.fecha, hora: b.hora, movimientos: n, delta, actual: b.saldo + delta};
   });
 }
 const itemsPermitidos = () => SEGUIR.reduce((a, [, its]) => a.concat(its), []).concat(ESPECIALES);
