@@ -86,8 +86,8 @@ button.chip.ok:hover { background: color-mix(in srgb, var(--color-fg) 9%, transp
 .gh2 { font-size: 12.5px; color: var(--color-fg-muted); margin: 12px 6px 5px; font-variant-numeric: tabular-nums; }
 .gh { font-size: 13px; font-weight: 600; color: var(--color-fg-muted); margin: 20px 4px 6px; }
 .note { font-size: 12.5px; color: var(--color-fg-muted); margin: 8px 4px 0; }
-.tabbar { position: sticky; bottom: 0; margin: 28px -16px 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: repeat(4, 1fr); background: color-mix(in srgb, var(--color-bg) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--color-border-line); z-index: 5; }
-.tabbar button { background: none; border: 0; color: var(--color-fg-muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font: inherit; font-size: 11px; padding: 6px 0; cursor: pointer; border-radius: 12px; }
+.tabbar { position: sticky; bottom: 0; margin: 28px -16px 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: repeat(5, 1fr); background: color-mix(in srgb, var(--color-bg) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--color-border-line); z-index: 5; }
+.tabbar button { background: none; border: 0; color: var(--color-fg-muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font: inherit; font-size: 10.5px; min-width: 0; padding: 6px 0; cursor: pointer; border-radius: 12px; }
 .tabbar button[aria-selected="true"] { color: var(--color-fg); font-weight: 600; }
 .tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .foot { font-size: 12px; color: var(--color-fg-muted); text-align: center; margin: 16px 0 0; padding-bottom: 6px; }
@@ -119,6 +119,7 @@ select.dash-select#filtroMes, select.dash-select#filtroCuenta { font: inherit; f
 .login input { width: 100%; font: inherit; font-size: 17px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--color-border-line); background: var(--color-panel); color: var(--color-fg); margin-bottom: 10px; }
 .login button { width: 100%; font: inherit; font-size: 17px; font-weight: 600; padding: 12px; border-radius: 12px; border: 0; background: var(--color-fg); color: var(--color-bg); cursor: pointer; }
 .login .err { color: var(--color-bad); min-height: 1.4em; font-size: 14px; margin-top: 10px; }
+#aseHuecos .t2, #aseSalud .grow { white-space: normal; }
 .vivo { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--color-fg-muted); }
 .vivo i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-ok); }
 .vivo.off i { background: var(--color-bad); }
@@ -234,11 +235,29 @@ select.dash-select#filtroMes, select.dash-select#filtroCuenta { font: inherit; f
     <p class="note">Pendiente = lo que le toca a cada uno según la hoja de presupuesto (columnas TC, Paula y JS) menos lo que ya se registró como pagado por ese medio. Los gastos personales no entran. Las fechas límite se leen de la pestaña «Vencimientos» de la hoja de movimientos (columna «Día del mes»). Si algo se descuenta solo (por ejemplo de la nómina), escribe quién lo paga (TC, Paula o JS) en la columna «Se descuenta solo de» y cuenta como pagado.</p>
   </section>
 
+  <section class="tab" id="asesor" hidden>
+    <h2 style="margin-top:8px">Asesor</h2>
+    <div class="seg" id="segAse" role="group" aria-label="Bloque del presupuesto"></div>
+    <div class="card hero" style="margin-top:10px"><p class="label" id="aseLabel">—</p><p class="big" id="aseBig">—</p>
+      <div class="pill-line"><span id="aseLinea">—</span></div>
+      <p class="note" style="margin:8px 0 0" id="aseProt"></p></div>
+    <h2>Lo que se pasó o va a pasarse</h2>
+    <div class="list" id="aseHuecos"></div>
+    <h2>Plan para cubrirlo</h2>
+    <div class="list" id="asePlan"></div>
+    <h2>Lo que aún pueden gastar</h2>
+    <div class="list" id="aseLibre"></div>
+    <h2>Salud del presupuesto</h2>
+    <div class="list" id="aseSalud"></div>
+    <p class="note" id="aseNota"></p>
+  </section>
+
   <nav class="tabbar" aria-label="Secciones">
     <button type="button" data-tab="metricas" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 12l4-4"/><path d="M7.5 15.5h.01M12 6.5v.01M16.5 15.5h.01"/></svg>Métricas</button>
     <button type="button" data-tab="movimientos" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>Movimientos</button>
     <button type="button" data-tab="pagos" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M3 10h18M7 15h3"/></svg>Pagos</button>
     <button type="button" data-tab="presupuestos" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4 10h16M8 15h3"/></svg>Presupuestos</button>
+    <button type="button" data-tab="asesor" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V17h5v-1.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/><path d="M10 20h4"/></svg>Asesor</button>
   </nav>
   <p class="foot">Último movimiento: <span id="ultima">—</span> · <span class="vivo" id="vivo"><i></i><span id="vivoTxt">conectando…</span></span></p>
 </div>

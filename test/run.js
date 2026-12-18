@@ -98,5 +98,6 @@ assert.ok(!L.autenticado({headers: {}}));
 
   // Artefacto: el adaptador y el HTML generado
   require('./artefacto.js');
+  require('./asesor.js');
   console.log('Todas las pruebas pasaron');
 })().catch((e) => { console.error(e); process.exit(1); });

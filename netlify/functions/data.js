@@ -38,7 +38,7 @@ async function cargar(mes, meses) {
     const movs = [].concat(movimientos, ...(await Promise.all(otros.map(movimientosDe))));
     saldos = L.calcularSaldos(base, movs);
   }
-  const payload = {presupuesto: L.parsePresupuesto(pres), movimientos, venc: L.parseVencimientos(venc), auto: L.parseAuto(venc), saldos};
+  const payload = {presupuesto: L.parsePresupuesto(pres), movimientos, venc: L.parseVencimientos(venc), auto: L.parseAuto(venc), naturaleza: L.parseNaturaleza(venc), ingresos: L.parseIngresos(pres), saldos};
   cache.set(mes, {t: Date.now(), payload});
   return payload;
 }
@@ -55,7 +55,7 @@ exports.handler = async (event) => {
     const d = await cargar(mes, meses);
     const v = crypto.createHash('sha1').update(JSON.stringify([mes, meses, d])).digest('hex').slice(0, 16);
     if (p.v && p.v === v) return L.json(200, {unchanged: true, v});
-    return L.json(200, {mes, meses, v, presupuesto: d.presupuesto, movimientos: d.movimientos, venc: d.venc, auto: d.auto, saldos: d.saldos, items: L.SEGUIR, especiales: L.ESPECIALES, actualizado: new Date().toISOString()});
+    return L.json(200, {mes, meses, v, presupuesto: d.presupuesto, movimientos: d.movimientos, venc: d.venc, auto: d.auto, naturaleza: d.naturaleza, ingresos: d.ingresos, ahorros: L.AHORROS, saldos: d.saldos, items: L.SEGUIR, especiales: L.ESPECIALES, actualizado: new Date().toISOString()});
   } catch (e) {
     console.error('data', e && e.message);
     const limite = e && (e.code === 429 || (e.response && e.response.status === 429));

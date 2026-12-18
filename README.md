@@ -13,8 +13,31 @@ La lógica de datos (ítems del presupuesto, lectura de filas, saldos) vive en `
 
 ## Botón «Actualizar ahora»
 
-- En Claude: pide a la tarea programada «Movimientos al Sheet (cada hora)» que pase ya los correos del banco a la hoja, y revisa la hoja varias veces durante unos 4 minutos. No la vuelve a pedir antes de 2 minutos.
-- En Netlify: vuelve a leer la hoja sin caché. Netlify no puede lanzar la tarea de Claude.
+Pide a la tarea de Claude «Movimientos al Sheet (cada hora)» que lea ya los correos del banco y pase los movimientos nuevos a la hoja; luego la app revisa la hoja varias veces durante unos 4 minutos. No se vuelve a pedir antes de 2 minutos.
+
+- En Claude: usa el conector Claude Code Remote.
+- En Netlify: la función `sincronizar` usa el disparador por API de la tarea. Configuración (una vez):
+  1. En claude.ai/code/routines abre «Movimientos al Sheet (cada hora)» → **Add another trigger** → **API** → **Generate token**. Copia la URL y el token (el token se muestra una sola vez).
+  2. En Netlify → Project configuration → Environment variables, crea `ROUTINE_FIRE_URL` (la URL) y `ROUTINE_FIRE_TOKEN` (el token). Marca el token como secreto.
+  3. Si un día falla con «el token no es válido», genera uno nuevo en Claude y reemplázalo en Netlify.
+
+Cada toque del botón es una ejecución de Claude (cuenta en el uso de la suscripción); la tarea acepta hasta 30 ejecuciones por hora.
+
+## Asesor
+
+Pestaña con recomendaciones según cómo va el mes (lógica en `public/calc.js`, función `asesor`):
+- Lo **Must** nunca se recorta. Si algo se pasó, el exceso se cubre en este orden: Want variable → Need variable → Want fijo → ahorro Want → ahorro Need.
+- En el mes en curso mira el ritmo de los gastos que se repiten (mercado, gasolina, taxis) y reserva lo que haría falta en los Must.
+- Muestra lo que aún se puede gastar en cada ítem variable y unos consejos de salud del presupuesto.
+- Must/Need/Want sale de la hoja de presupuesto. Fijo/variable sale de la pestaña «TC Familia»; para el resto hay una propuesta en `lib/datos.js` que se cambia agregando la columna «Fijo o variable» en la pestaña «Vencimientos» de la hoja de movimientos.
+
+## Clasificación
+
+La tarea de cada hora clasifica con la pestaña «Reglas» de la hoja de movimientos (sacada del histórico de Wallet y de diciembre) y aprende sola: cuando alguien corrige un ítem en la app, agrega la regla. El prompt de la tarea vive solo en la tarea programada de Claude: no se guarda aquí porque el repo es público y el prompt tiene correos y números de cuenta.
+
+Sub-ítems que suman en su ítem padre: «Almuerzos y otros JS» y «Motilada + Barba» → Entretenimiento JS; «Almuerzos y otros Paula» → Entretenimiento Paula; clases y torneos de tenis → Deporte Paula.
+
+Una transferencia **recibida** con un ítem del presupuesto es un reembolso y resta de ese ítem (ej.: los $130.000 que Paula le pasa a Juanse para EPM).
 
 ## Comandos
 

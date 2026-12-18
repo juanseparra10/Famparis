@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const S = {venc: {}, auto: {}, saldos: [], mes: null, meses: [], pres: [], mov: [], items: [], especiales: [], v: null, tab: 'metricas', fMov: 'todos', fCuenta: '', fPres: 'todos', pendiente: false, guardando: 0};
+  const S = {venc: {}, auto: {}, naturaleza: {}, ingresos: 0, ahorros: [], fAse: 'Familia', saldos: [], mes: null, meses: [], pres: [], mov: [], items: [], especiales: [], v: null, tab: 'metricas', fMov: 'todos', fCuenta: '', fPres: 'todos', pendiente: false, guardando: 0};
   const nf = new Intl.NumberFormat('es-CO', {maximumFractionDigits: 0});
   const pf = new Intl.NumberFormat('es-CO', {minimumFractionDigits: 1, maximumFractionDigits: 1});
   const money = (v) => (v == null || isNaN(v) ? '—' : (v < 0 ? '−' : '') + '$' + nf.format(Math.abs(v)));
@@ -32,6 +32,12 @@
       const r = await fetch('/api/' + ruta + qs, o.body === undefined ? {credentials: 'same-origin', cache: 'no-store'} : {method: 'POST', headers: {'content-type': 'application/json'}, credentials: 'same-origin', body: JSON.stringify(o.body)});
       const data = await r.json().catch(() => ({}));
       return {status: r.status, ok: r.ok, data};
+    },
+    // Lanza la tarea de Claude que lee los correos (función sincronizar de Netlify).
+    async sincronizar() {
+      const r = await this.llamar('sincronizar', {body: {}});
+      if (r.status === 401) { mostrarLogin(); return {ok: false, mensaje: ''}; }
+      return r.data && r.data.mensaje ? r.data : {ok: false, mensaje: 'No pude pedir que se traigan los correos. Recargué la hoja.'};
     }
   };
 
@@ -49,7 +55,7 @@
       if (!r.ok) throw new Error(d.error || 'Error');
       vivo(true);
       if (d.unchanged) return;
-      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = d.movimientos; S.saldos = d.saldos || []; S.venc = d.venc || {}; S.auto = d.auto || {}; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
+      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = d.movimientos; S.saldos = d.saldos || []; S.venc = d.venc || {}; S.auto = d.auto || {}; S.naturaleza = d.naturaleza || {}; S.ingresos = d.ingresos || 0; S.ahorros = d.ahorros || []; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
       $('login').hidden = true; $('fam').hidden = false;
       if (document.activeElement && document.activeElement.classList.contains('catsel')) { S.pendiente = true; return; }
       render();
@@ -167,6 +173,55 @@
     renderMov(cons, kind);
     renderPres(cons, grp);
     renderPagos(cons);
+    renderAsesor(cons);
+  }
+
+  /* ---------- Asesor ---------- */
+  function renderAsesor(cons) {
+    const A = Calc.asesor(cons, S.mov, {hoy: new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10), mes: S.mes, naturaleza: S.naturaleza, ingresos: S.ingresos, ahorros: S.ahorros, venc: S.venc});
+    const secs = A.secciones.map((x) => x.seccion);
+    if (!secs.includes(S.fAse)) S.fAse = secs[0];
+    const seg = $('segAse');
+    if (seg.children.length !== secs.length) {
+      seg.replaceChildren(...secs.map((x) => { const b = h('button', null, x === 'Familia' ? 'Familia' : 'Personal ' + x); b.type = 'button'; b.dataset.f = x; b.addEventListener('click', () => { S.fAse = x; render(); }); return b; }));
+    }
+    Array.from(seg.children).forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === S.fAse ? 'true' : 'false'));
+    const X = A.secciones.find((x) => x.seccion === S.fAse);
+    const porCubrir = X.deficit + X.reservaMust;
+    // Titular
+    $('aseBig').textContent = money(X.falta > 0 ? -X.falta : X.libreTotal);
+    $('aseLabel').textContent = X.falta > 0 ? 'Falta para cubrir lo que se pasó' : 'Puedes gastar sin afectar ningún compromiso';
+    $('aseLinea').textContent = porCubrir > 0
+      ? (X.falta > 0 ? 'Ni recortando todo lo recortable alcanza.' : 'Ya descontado lo que se pasó' + (X.reservaMust ? ' y lo que viene en camino' : '') + '.')
+      : 'Nada se ha pasado del presupuesto.';
+    $('aseProt').textContent = money(X.protegido) + ' en ' + X.protegidos + ' compromisos que no se tocan';
+    // Lo que se pasó
+    const filaMonto = (t1, t2, monto, cls) => { const r = h('div', 'row' + (cls ? ' ' + cls : '')); r.appendChild(h('span', 'dot')); const g = h('div', 'grow'); g.append(h('div', 't1', t1), h('div', 't2', t2)); r.append(g, h('div', 'amt num', monto)); return r; };
+    const huecos = X.huecos.map((x) => filaMonto(x.item, [x.tipo, x.naturaleza].filter(Boolean).join(' · ') + ' · ' + money(x.gastado) + ' de ' + money(x.presupuesto), '+' + money(x.exceso), 'n100'))
+      .concat(X.riesgos.map((x) => filaMonto(x.item, 'A este ritmo cierra el mes en ' + money(x.proyeccion) + ' de ' + money(x.presupuesto) + (x.tipo === 'Must' ? ' · se reserva' : ' · sale de su propio saldo'), '+' + money(x.extra), 'n75')));
+    $('aseHuecos').replaceChildren(...(huecos.length ? huecos : [msg('Ningún ítem se pasó ni va camino a pasarse.')]));
+    // Plan de recortes
+    const plan = X.recortes.map((r) => {
+      const row = h('div', 'rowv'); const top = h('div', 'top');
+      top.append(h('span', 'name', r.item), h('span', 'p num', '−' + money(r.quita)));
+      const sub = h('div', 'sub'); sub.append(h('span', null, r.nivel), h('span', null, r.despues > 0 ? 'Le quedan ' + money(r.despues) + ' de ' + money(r.antes) : 'Ya no le queda nada (tenía ' + money(r.antes) + ')'));
+      row.append(top, sub); return row;
+    });
+    if (X.falta > 0) plan.push(filaMonto('Sigue faltando', S.fAse === 'Familia' ? 'Opciones: usar el Fondo de Emergencia solo si es un imprevisto real, o que el saldo personal de Paula o JS cubra la diferencia.' : 'Toca usar el ahorro de otro mes o pedir apoyo del presupuesto familiar.', money(X.falta), 'n100'));
+    $('asePlan').replaceChildren(...(plan.length ? plan : [msg('No hay nada que recortar este mes.')]));
+    // Lo que queda para gastar
+    $('aseLibre').replaceChildren(...(X.libre.length ? X.libre.map((x) => {
+      const row = h('div', 'rowv'); const top = h('div', 'top');
+      top.append(h('span', 'name', x.item), h('span', 'p num', money(x.queda)));
+      const sub = h('div', 'sub'); sub.append(h('span', null, [x.tipo, 'gastado ' + money(x.gastado) + ' de ' + money(x.presupuesto)].filter(Boolean).join(' · ')), h('span', null, x.porDia != null && x.queda > 0 ? '≈ ' + money(x.porDia) + ' por día' : x.queda > 0 ? '' : 'Congelado este mes'));
+      row.append(top, sub); return row;
+    }) : [msg('Este bloque no tiene gastos variables.')]));
+    // Salud del presupuesto
+    const sal = A.salud;
+    $('aseSalud').replaceChildren(...sal.consejos.map((c) => { const r = h('div', 'row n' + (c.tipo === 'bien' ? 0 : c.tipo === 'ojo' ? 75 : 50)); r.appendChild(h('span', 'dot')); r.appendChild(h('div', 'grow', c.texto)); r.lastChild.style.whiteSpace = 'normal'; return r; }));
+    const sup = A.supuestos.filter((x) => A.secciones.length && x);
+    $('aseNota').textContent = 'Orden de recorte: Want variable → Need variable → Want fijo → ahorro Want → ahorro Need. Lo Must nunca se toca.' +
+      (sup.length ? ' «Fijo o variable» es una propuesta para ' + sup.length + ' ítems (' + sup.slice(0, 6).map((x) => x.item + ': ' + x.naturaleza.toLowerCase()).join(', ') + (sup.length > 6 ? '…' : '') + '); se puede cambiar en la pestaña «Vencimientos» de la hoja, columna «Fijo o variable».' : '');
   }
 
   function renderSaldos() {
@@ -230,7 +285,7 @@
       }
       t2.appendChild(document.createTextNode([m.hora, [m.banco, m.titular].filter(Boolean).join(' ')].filter(Boolean).join(' · ')));
       g.appendChild(t2); row.appendChild(g);
-      const entra = m.categoria === 'Ingreso' || (m.categoria === 'Interno' && /recibid/i.test(m.tipo)) || k === 'entrada';
+      const entra = m.categoria === 'Ingreso' || /recibid/i.test(m.tipo); // lo recibido con un ítem es un reembolso: resta de ese ítem
       const mute = m.categoria === 'Pago tarjeta' || m.categoria === 'Interno';
       row.appendChild(h('div', 'amt num' + (entra ? ' in' : mute ? ' mute' : ''), (entra ? '+' : '') + money(m.monto)));
       box.appendChild(row);
@@ -397,7 +452,7 @@
   $('btnActualizar').addEventListener('click', actualizarAhora);
 
   /* ---------- Controles ---------- */
-  const TABS = ['metricas', 'movimientos', 'pagos', 'presupuestos'];
+  const TABS = ['metricas', 'movimientos', 'pagos', 'presupuestos', 'asesor'];
   const botones = Array.from(document.querySelectorAll('.tabbar button'));
   function mostrar(id) {
     S.tab = id;

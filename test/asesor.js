@@ -1,0 +1,105 @@
+'use strict';
+// Pruebas de: alias de sub-ítems, reembolsos (EPM), naturaleza fijo/variable, Asesor y botón de Netlify.
+const assert = require('assert');
+const D = require('../lib/datos.js');
+const Calc = require('../public/calc.js');
+
+// Alias: lo que llegue como «Almuerzos y otros JS» o «Motilada + Barba» suma en Entretenimiento JS
+const mv = D.parseMovimientos([['Fecha', 'Monto', 'Categoría'], ['01/12/2026', '10.000', 'Almuerzos y otros JS'], ['02/12/2026', '5.000', 'Motilada + Barba']]);
+assert.deepStrictEqual(mv.map((m) => m.categoria), ['Entretenimiento JS', 'Entretenimiento JS']);
+
+// Tipo Must/Need/Want e ingresos desde la hoja
+const pres = D.parsePresupuesto([[], ['Ingresos', '$10.000.000,00'], ...D.SEGUIR.reduce((a, [, its]) => a.concat(its), []).map((i) => [i, '-$100.000,00', '', i === 'Regalos' ? 'Want' : i === 'Fines de semana' ? 'Need' : i === 'Seguro carro' ? 'Must' : ''])]);
+assert.strictEqual(pres.find((p) => p.item === 'Regalos').tipo, 'Want');
+assert.strictEqual(D.parseIngresos([['Ingresos', '$25.526.434,00']]), 25526434);
+
+// Naturaleza: la hoja manda sobre la propuesta
+const nat = D.parseNaturaleza([['Ítem', 'Día del mes', 'Se descuenta solo de', 'Fijo o variable'], ['Salud', '', '', 'Fijo']]);
+assert.deepStrictEqual(nat.Salud, {valor: 'Fijo', origen: 'hoja'});
+assert.strictEqual(nat.Mercado.origen, 'hoja');
+assert.strictEqual(nat['Epm (1132128)'].origen, 'propuesta');
+
+// EPM: Paula le pasa $130.000 a Juanse para EPM; Juanse paga $621.895
+const epm = [{item: 'Epm (1132128)', grupo: 'Casa', seccion: 'Familia', presupuesto: 700000, tc: 0, paula: 130000, js: 570000, tipo: 'Must'}];
+const movsEpm = [
+  {categoria: 'Epm (1132128)', monto: 130000, tipo: 'Transferencia enviada', banco: 'Bancolombia', titular: 'Paula'},
+  {categoria: 'Epm (1132128)', monto: 130000, tipo: 'Transferencia recibida', banco: 'Bancolombia', titular: 'JS'},
+  {categoria: 'Epm (1132128)', monto: 621895, tipo: 'Pago QR', banco: 'Bancolombia', titular: 'JS'}
+];
+const cEpm = Calc.consumo(epm, movsEpm);
+assert.strictEqual(cEpm[0].gastado, 621895, 'EPM cuenta lo que realmente se pagó');
+const pg = Calc.pagos(cEpm, movsEpm, {}, '2026-12-17', '2026-12', {});
+const it = (q) => pg.pagadores.find((x) => x.id === q).items[0];
+assert.strictEqual(it('paula').pagado, 130000); assert.strictEqual(it('paula').pendiente, 0);
+assert.strictEqual(it('js').pagado, 491895); assert.strictEqual(it('js').pendiente, 570000 - 491895);
+
+// Asesor: Regalos se pasó; se cubre con Want variable primero, luego Need variable; Must intocable
+const base = [
+  {item: 'Regalos', grupo: 'G', seccion: 'Familia', presupuesto: 50000, tipo: 'Want'},
+  {item: 'Compras Casa', grupo: 'G', seccion: 'Familia', presupuesto: 150000, tipo: 'Want'},
+  {item: 'Fines de semana', grupo: 'G', seccion: 'Familia', presupuesto: 500000, tipo: 'Need'},
+  {item: 'Seguro carro', grupo: 'T', seccion: 'Familia', presupuesto: 344054, tipo: 'Must'},
+  {item: 'Mercado', grupo: 'C', seccion: 'Familia', presupuesto: 1000000, tipo: 'Must'},
+  {item: 'Vacaciones', grupo: 'A', seccion: 'Familia', presupuesto: 300000, tipo: 'Want'},
+  {item: 'Entretenimiento JS', grupo: 'P', seccion: 'JS', presupuesto: 225000, tipo: ''}
+];
+const movs = [
+  {categoria: 'Regalos', monto: 350000, tipo: 'Compra'},        // se pasó 300.000
+  {categoria: 'Compras Casa', monto: 50000, tipo: 'Compra'},    // quedan 100.000 (Want variable)
+  {categoria: 'Fines de semana', monto: 100000, tipo: 'Compra'},// quedan 400.000 (Need variable)
+  {categoria: 'Mercado', monto: 200000, tipo: 'Compra'}, {categoria: 'Mercado', monto: 200000, tipo: 'Compra'},
+  {categoria: 'Mercado', monto: 200000, tipo: 'Compra'},        // 3 compras, día 15 de 31: va a 1.240.000 → reserva 240.000
+  {categoria: 'Seguro carro', monto: 300000, tipo: 'Compra'},   // pago único: sin ritmo
+  {categoria: '', monto: 9000, tipo: 'Compra'}
+];
+const N = D.parseNaturaleza([]);
+const A = Calc.asesor(Calc.consumo(base, movs), movs, {hoy: '2026-12-15', mes: '2026-12', naturaleza: N, ingresos: 10000000, ahorros: D.AHORROS});
+const F = A.secciones.find((x) => x.seccion === 'Familia');
+assert.strictEqual(F.deficit, 300000);
+assert.strictEqual(F.reservaMust, 1240000 - 1000000);
+assert.deepStrictEqual(F.recortes.map((r) => [r.item, r.quita]), [['Compras Casa', 100000], ['Fines de semana', 400000], ['Vacaciones', 40000]]);
+assert.ok(!F.recortes.some((r) => r.item === 'Seguro carro' || r.item === 'Mercado'), 'Must nunca se recorta');
+assert.strictEqual(F.falta, 0);
+assert.strictEqual(F.libreTotal, 0, 'Want y Need variables quedan congelados');
+assert.ok(F.protegido >= 44054);
+assert.ok(!F.riesgos.some((r) => r.item === 'Seguro carro'));
+assert.ok(A.salud.consejos.some((c) => /sin clasificar/.test(c.texto)));
+assert.ok(A.supuestos.some((s) => s.item === 'Vacaciones'));
+const J = A.secciones.find((x) => x.seccion === 'JS');
+assert.strictEqual(J.libreTotal, 225000);
+// Mes pasado: sin proyecciones
+const B = Calc.asesor(Calc.consumo(base, movs), movs, {hoy: '2027-01-05', mes: '2026-12', naturaleza: N, ingresos: 10000000, ahorros: D.AHORROS});
+assert.strictEqual(B.secciones[0].reservaMust, 0);
+
+// Botón de Netlify: lanza la tarea de Claude por API, con espera de 2 minutos
+(async () => {
+  process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'prueba';
+  const L = require('../netlify/functions/_lib.js');
+  const S = require('../netlify/functions/sincronizar.js');
+  const cookie = L.crearCookie().split(';')[0]; const h = {cookie};
+  delete process.env.ROUTINE_FIRE_URL; delete process.env.ROUTINE_FIRE_TOKEN;
+  let r = JSON.parse((await S.handler({httpMethod: 'POST', headers: h})).body);
+  assert.ok(!r.ok && /ROUTINE_FIRE_URL/.test(r.mensaje));
+  assert.strictEqual((await S.handler({httpMethod: 'POST', headers: {}})).statusCode, 401);
+  process.env.ROUTINE_FIRE_URL = 'https://api.anthropic.com/v1/claude_code/routines/trig_01DgNygpZVXxGDYBzk3c4Qnt/fire';
+  process.env.ROUTINE_FIRE_TOKEN = 'sk-ant-oat01-prueba';
+  const llamadas = [];
+  S._fetch = async (u, o) => { llamadas.push([u, o]); return {ok: true, status: 200, headers: {get: () => null}, text: async () => ''}; };
+  r = JSON.parse((await S.handler({httpMethod: 'POST', headers: h})).body);
+  assert.ok(r.ok && r.seguirMs.length);
+  assert.strictEqual(llamadas[0][1].headers.Authorization, 'Bearer sk-ant-oat01-prueba');
+  assert.strictEqual(llamadas[0][1].headers['anthropic-version'], '2023-06-01');
+  r = JSON.parse((await S.handler({httpMethod: 'POST', headers: h})).body);
+  assert.strictEqual(llamadas.length, 1, 'no se lanza dos veces seguidas'); assert.ok(/Ya pedí/.test(r.mensaje));
+  S._reiniciar();
+  S._fetch = async () => ({ok: false, status: 429, headers: {get: () => '600'}, text: async () => ''});
+  r = JSON.parse((await S.handler({httpMethod: 'POST', headers: h})).body);
+  assert.ok(!r.ok && /10 min/.test(r.mensaje));
+  S._fetch = async () => ({ok: false, status: 401, headers: {get: () => null}, text: async () => ''});
+  r = JSON.parse((await S.handler({httpMethod: 'POST', headers: h})).body);
+  assert.ok(/token/.test(r.mensaje));
+  process.env.ROUTINE_FIRE_URL = 'https://otro-sitio.com/robar';
+  r = JSON.parse((await S.handler({httpMethod: 'POST', headers: h})).body);
+  assert.ok(!r.ok, 'el token solo se envía a api.anthropic.com');
+  console.log('Pruebas del asesor y del botón pasaron');
+})().catch((e) => { console.error(e); process.exit(1); });

@@ -78,7 +78,7 @@
         const otros = meses.filter((m) => m >= desde && m !== mes);
         saldos = D.calcularSaldos(base, [].concat(movimientos, ...(await Promise.all(otros.map(movimientosDe)))));
       }
-      const payloadDatos = {presupuesto: D.parsePresupuesto(pres), movimientos, venc: D.parseVencimientos(venc), auto: D.parseAuto(venc), saldos};
+      const payloadDatos = {presupuesto: D.parsePresupuesto(pres), movimientos, venc: D.parseVencimientos(venc), auto: D.parseAuto(venc), naturaleza: D.parseNaturaleza(venc), ingresos: D.parseIngresos(pres), saldos};
       cache.set(mes, {t: ahora(), payload: payloadDatos});
       return payloadDatos;
     }
@@ -94,7 +94,7 @@
       const d = await cargar(mes, meses);
       const v = huella([mes, meses, d]);
       if (q.v && q.v === v) return res(200, {unchanged: true, v});
-      return res(200, {mes, meses, v, presupuesto: d.presupuesto, movimientos: d.movimientos, venc: d.venc, auto: d.auto, saldos: d.saldos, items: D.SEGUIR, especiales: D.ESPECIALES, actualizado: new Date(ahora()).toISOString()});
+      return res(200, {mes, meses, v, presupuesto: d.presupuesto, movimientos: d.movimientos, venc: d.venc, auto: d.auto, naturaleza: d.naturaleza, ingresos: d.ingresos, ahorros: D.AHORROS, saldos: d.saldos, items: D.SEGUIR, especiales: D.ESPECIALES, actualizado: new Date(ahora()).toISOString()});
     }
 
     /* ---------- categorizar (igual que netlify/functions/categorizar.js) ---------- */

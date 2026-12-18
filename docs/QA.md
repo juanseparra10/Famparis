@@ -18,9 +18,14 @@ Las pruebas de navegador de esta ronda se hicieron con un servidor local y una c
 - «Diciembre De 2026» → «Diciembre de 2026».
 - Recarga perdida si se pedía mientras otra estaba en curso.
 
-## Pendiente de decisión
+## Decidido (17-dic-2026)
 
-1. La tarea de cada hora usa «Almuerzos y otros JS» y «Motilada + Barba», que no están en la lista de ítems de la app (`lib/datos.js`): saldrían como «Por clasificar». Opción: contarlos dentro de «Entretenimiento JS».
-2. EPM se cuenta doble en diciembre: la transferencia de Paula (130.000) está como EPM y el pago completo de Juanse (621.895) también.
-3. La clave de Netlify solo tiene una espera de 0,8 s por intento fallido; usar una clave larga.
-4. `netlify/functions/_lib.js` se publica también como función (no expone datos; responde error).
+1. «Almuerzos y otros JS» y «Motilada + Barba» suman en Entretenimiento JS (alias en `lib/datos.js`; el prompt de la tarea también los manda a Entretenimiento JS).
+2. EPM: lo recibido con un ítem resta de ese ítem. Paula: $130.000 como Epm; Juanse: la transferencia recibida de $130.000 como Epm y su pago de $621.895 como Epm. Total EPM = $621.895; Pagos de la casa: Paula $130.000, JS $491.895.
+3. La clave de Netlify se queda como está (app interna familiar, simple).
+4. «Actualizar ahora» en Netlify lanza la tarea de correos (función `sincronizar`).
+
+## Pendiente
+
+- `netlify/functions/_lib.js` se publica también como función (no expone datos; responde error).
+- «Fijo o variable» es una propuesta para los ítems que no están en «TC Familia»: confirmarla en Vencimientos.
