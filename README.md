@@ -25,10 +25,10 @@ Cada toque del botón es una ejecución de Claude (cuenta en el uso de la suscri
 
 ## Asesor
 
-Pestaña con recomendaciones según cómo va el mes (lógica en `public/calc.js`, función `asesor`):
-- Lo **Must** nunca se recorta. Si algo se pasó, el exceso se cubre en este orden: Want variable → Need variable → Want fijo → ahorro Want → ahorro Need.
-- En el mes en curso mira el ritmo de los gastos que se repiten (mercado, gasolina, taxis) y reserva lo que haría falta en los Must.
-- Muestra lo que aún se puede gastar en cada ítem variable y unos consejos de salud del presupuesto.
+Responde con lo que pasa hoy, sin pronósticos (lógica en `public/calc.js`: `asesor` y `puedoGastar`):
+- **¿Puedo gastar…?** Eliges el ítem (p. ej. Fines de semana) y, si quieres, el monto. Responde Sí / Sí, si dejan de gastar en otra cosa (y dice en qué) / No, y por qué.
+- **Qué hacer hoy:** pagos de la casa vencidos o por vencer, ítems donde no se debe gastar más, recortes para cubrir lo que se pasó y movimientos por clasificar.
+- Lo **Must** y lo fijo nunca se usan para otra cosa. Lo que ya se pasó se cubre en este orden: Want variable → Need variable → Want fijo → ahorro Want → ahorro Need. Un gasto nuevo sale de su ítem y, si no alcanza, solo de otros Want/Need variables (de ahorros solo si el gasto es Must).
 - Must/Need/Want sale de la hoja de presupuesto. Fijo/variable sale de la pestaña «TC Familia»; para el resto hay una propuesta en `lib/datos.js` que se cambia agregando la columna «Fijo o variable» en la pestaña «Vencimientos» de la hoja de movimientos.
 
 ## Clasificación

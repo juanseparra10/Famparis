@@ -33,7 +33,7 @@ const it = (q) => pg.pagadores.find((x) => x.id === q).items[0];
 assert.strictEqual(it('paula').pagado, 130000); assert.strictEqual(it('paula').pendiente, 0);
 assert.strictEqual(it('js').pagado, 491895); assert.strictEqual(it('js').pendiente, 570000 - 491895);
 
-// Asesor: Regalos se pasó; se cubre con Want variable primero, luego Need variable; Must intocable
+// Asesor: Regalos se pasó; se cubre con Want variable primero, luego Need variable; Must intocable; sin pronósticos
 const base = [
   {item: 'Regalos', grupo: 'G', seccion: 'Familia', presupuesto: 50000, tipo: 'Want'},
   {item: 'Compras Casa', grupo: 'G', seccion: 'Familia', presupuesto: 150000, tipo: 'Want'},
@@ -41,35 +41,47 @@ const base = [
   {item: 'Seguro carro', grupo: 'T', seccion: 'Familia', presupuesto: 344054, tipo: 'Must'},
   {item: 'Mercado', grupo: 'C', seccion: 'Familia', presupuesto: 1000000, tipo: 'Must'},
   {item: 'Vacaciones', grupo: 'A', seccion: 'Familia', presupuesto: 300000, tipo: 'Want'},
-  {item: 'Entretenimiento JS', grupo: 'P', seccion: 'JS', presupuesto: 225000, tipo: ''}
+  {item: 'Entretenimiento JS', grupo: 'P', seccion: 'JS', presupuesto: 225000, tipo: ''},
+  {item: 'Ahorro personal JS', grupo: 'A', seccion: 'JS', presupuesto: 300000, tipo: ''}
 ];
 const movs = [
-  {categoria: 'Regalos', monto: 350000, tipo: 'Compra'},        // se pasó 300.000
+  {categoria: 'Regalos', monto: 150000, tipo: 'Compra'},        // se pasó 100.000
   {categoria: 'Compras Casa', monto: 50000, tipo: 'Compra'},    // quedan 100.000 (Want variable)
   {categoria: 'Fines de semana', monto: 100000, tipo: 'Compra'},// quedan 400.000 (Need variable)
-  {categoria: 'Mercado', monto: 200000, tipo: 'Compra'}, {categoria: 'Mercado', monto: 200000, tipo: 'Compra'},
-  {categoria: 'Mercado', monto: 200000, tipo: 'Compra'},        // 3 compras, día 15 de 31: va a 1.240.000 → reserva 240.000
-  {categoria: 'Seguro carro', monto: 300000, tipo: 'Compra'},   // pago único: sin ritmo
+  {categoria: 'Mercado', monto: 900000, tipo: 'Compra'},        // quedan 100.000 (Must)
   {categoria: '', monto: 9000, tipo: 'Compra'}
 ];
 const N = D.parseNaturaleza([]);
-const A = Calc.asesor(Calc.consumo(base, movs), movs, {hoy: '2026-12-15', mes: '2026-12', naturaleza: N, ingresos: 10000000, ahorros: D.AHORROS});
+const A = Calc.asesor(Calc.consumo(base, movs), movs, {naturaleza: N, ingresos: 10000000, ahorros: D.AHORROS});
 const F = A.secciones.find((x) => x.seccion === 'Familia');
-assert.strictEqual(F.deficit, 300000);
-assert.strictEqual(F.reservaMust, 1240000 - 1000000);
-assert.deepStrictEqual(F.recortes.map((r) => [r.item, r.quita]), [['Compras Casa', 100000], ['Fines de semana', 400000], ['Vacaciones', 40000]]);
+assert.strictEqual(F.deficit, 100000);
+assert.deepStrictEqual(F.recortes.map((r) => [r.item, r.quita]), [['Compras Casa', 100000]], 'primero Want variable');
 assert.ok(!F.recortes.some((r) => r.item === 'Seguro carro' || r.item === 'Mercado'), 'Must nunca se recorta');
 assert.strictEqual(F.falta, 0);
-assert.strictEqual(F.libreTotal, 0, 'Want y Need variables quedan congelados');
-assert.ok(F.protegido >= 44054);
-assert.ok(!F.riesgos.some((r) => r.item === 'Seguro carro'));
-assert.ok(A.salud.consejos.some((c) => /sin clasificar/.test(c.texto)));
-assert.ok(A.supuestos.some((s) => s.item === 'Vacaciones'));
+assert.strictEqual(F.saldo['Fines de semana'], 400000);
+// ¿Puedo salir el fin de semana?
+assert.deepStrictEqual(Calc.puedoGastar(F, 'Fines de semana', 300000).veredicto, 'si');
+assert.strictEqual(Calc.puedoGastar(F, 'Fines de semana', 300000).queda, 100000);
+assert.strictEqual(Calc.puedoGastar(F, 'Fines de semana', null).propio, 400000);
+assert.strictEqual(Calc.puedoGastar(F, 'Fines de semana', null).maximo, 400000, 'Compras Casa ya quedó en cero');
+const no = Calc.puedoGastar(F, 'Fines de semana', 500000);
+assert.strictEqual(no.veredicto, 'no'); assert.strictEqual(no.faltaria, 100000);
+// Un gasto Want puede moverse de un Need variable, pero nunca de Must ni de ahorros
+const mov2 = Calc.puedoGastar(F, 'Regalos', 50000);
+assert.strictEqual(mov2.veredicto, 'moviendo'); assert.deepStrictEqual(mov2.mover.map((m) => m.item), ['Fines de semana']);
+// Un gasto Must (Mercado) puede usar ahorro Want si no alcanza con los variables
+const mer = Calc.puedoGastar(F, 'Mercado', 700000);
+assert.strictEqual(mer.veredicto, 'moviendo'); assert.deepStrictEqual(mer.mover.map((m) => m.item), ['Fines de semana', 'Vacaciones']);
+// Si lo que se pasó no se alcanza a cubrir: no
+const A2 = Calc.asesor(Calc.consumo(base, movs.concat([{categoria: 'Regalos', monto: 1000000, tipo: 'Compra'}])), movs, {naturaleza: N, ahorros: D.AHORROS});
+const F2 = A2.secciones[0];
+assert.ok(F2.falta > 0); assert.strictEqual(Calc.puedoGastar(F2, 'Fines de semana', 10000).veredicto, 'no');
+assert.ok(F2.recortes.some((r) => r.item === 'Vacaciones'), 'para cubrir lo que ya se pasó sí se usa ahorro Want');
+// Personal JS: libre = su variable
 const J = A.secciones.find((x) => x.seccion === 'JS');
 assert.strictEqual(J.libreTotal, 225000);
-// Mes pasado: sin proyecciones
-const B = Calc.asesor(Calc.consumo(base, movs), movs, {hoy: '2027-01-05', mes: '2026-12', naturaleza: N, ingresos: 10000000, ahorros: D.AHORROS});
-assert.strictEqual(B.secciones[0].reservaMust, 0);
+assert.strictEqual(Calc.puedoGastar(J, 'Entretenimiento JS', 300000).veredicto, 'no', 'un gasto personal no sale del ahorro');
+assert.ok(A.supuestos.some((s) => s.item === 'Vacaciones'));
 
 // Botón de Netlify: lanza la tarea de Claude por API, con espera de 2 minutos
 (async () => {

@@ -110,41 +110,27 @@
   }
 
   /* ---------- Asesor ----------
-     Reglas de un asesor de finanzas familiares, sin inventar datos:
-     1. Lo Must (y los ahorros Must) nunca se tocan: son compromisos.
-     2. Si un ítem se pasó, el exceso se cubre recortando lo que aún queda en otros ítems del mismo bloque, en este orden:
+     Responde con lo que pasa HOY (sin pronósticos): «¿puedo gastar esto sin afectar los compromisos?» y «¿qué hago?».
+     Reglas de un asesor de finanzas familiares:
+     1. Lo Must y lo fijo son compromisos: su plata no se usa para otra cosa.
+     2. Lo que ya se pasó se cubre con lo que aún queda en otros ítems del mismo bloque, en este orden:
         Want variable → Need variable → Want fijo (si aún no se pagó) → ahorro Want → ahorro Need (último recurso).
-        En los bloques personales (sin etiqueta): variables primero, luego ahorros personales.
-        Dentro de cada nivel se recorta primero donde más queda.
-     3. En el mes en curso se mira el ritmo: si un Must variable (Mercado, Gasolina…) va a pasarse a este paso,
-        esa plata también se reserva.
-     4. Lo que sobra en los variables después de cubrir todo es lo que se puede gastar sin poner en riesgo nada. */
+        En los bloques personales (sin etiqueta): variables primero, luego ahorros personales. Dentro de cada nivel, primero donde más queda.
+     3. Un gasto nuevo sale de su propio ítem; si no alcanza, solo puede moverse plata de otros Want/Need variables
+        (de ahorros únicamente si el gasto es Must). Nunca de compromisos. */
   function asesor(cons, movs, o) {
     const op = o || {};
     const nat = op.naturaleza || {}; const ahorros = new Set(op.ahorros || []);
-    const hoy = op.hoy || ''; const mes = op.mes || hoy.slice(0, 7);
-    const [y, mm] = mes.split('-').map(Number);
-    const diasMes = new Date(Date.UTC(y, mm, 0)).getUTCDate();
-    const avance = mes < hoy.slice(0, 7) ? 1 : mes > hoy.slice(0, 7) ? 0 : Math.min(1, Number(hoy.slice(8, 10)) / diasMes);
-    const enCurso = avance > 0 && avance < 1;
-    // El ritmo solo tiene sentido en gastos que se hacen muchas veces en el mes (mercado, gasolina, taxis),
-    // no en facturas que se pagan una vez (EPM, guardería), aunque su valor cambie.
-    const veces = {};
-    (movs || []).forEach((m) => { if (m.categoria && !/recibid/i.test(m.tipo || '')) veces[m.categoria] = (veces[m.categoria] || 0) + 1; });
-    const conFecha = op.venc || {};
     const items = cons.map((c) => {
       const n = nat[c.item] || {valor: 'Variable', origen: 'sin dato'};
       const esAhorro = ahorros.has(c.item);
-      const tipo = c.tipo || (c.seccion === 'Familia' ? '' : 'Personal');
-      const exceso = Math.max(0, c.gastado - c.presupuesto);
-      const restante = Math.max(0, c.presupuesto - c.gastado);
-      let proyeccion = null;
-      if (enCurso && n.valor === 'Variable' && !esAhorro && c.gastado > 0 && avance >= 1 / 3 && (veces[c.item] || 0) >= 3 && !conFecha[c.item]) proyeccion = Math.round(c.gastado / avance);
-      return Object.assign({}, c, {naturaleza: n.valor, origen: n.origen, esAhorro, tipo, exceso, restante, proyeccion});
+      return Object.assign({}, c, {
+        naturaleza: n.valor, origen: n.origen, esAhorro, tipo: c.tipo || (c.seccion === 'Familia' ? '' : 'Personal'),
+        exceso: Math.max(0, c.gastado - c.presupuesto), restante: Math.max(0, c.presupuesto - c.gastado)
+      });
     });
-    const nivelDeFuente = (x, personal) => {
-      if (x.restante <= 0) return null;
-      if (personal) return x.esAhorro ? {n: 2, nombre: 'Ahorro personal'} : x.naturaleza === 'Variable' ? {n: 1, nombre: 'Variable'} : null;
+    const nivelDe = (x, personal) => {
+      if (personal) return x.esAhorro ? {n: 4, nombre: 'Ahorro personal'} : x.naturaleza === 'Variable' ? {n: 1, nombre: 'Variable'} : null;
       if (x.tipo === 'Must' || !x.tipo) return null;
       if (!x.esAhorro && x.naturaleza === 'Variable' && x.tipo === 'Want') return {n: 1, nombre: 'Want variable'};
       if (!x.esAhorro && x.naturaleza === 'Variable' && x.tipo === 'Need') return {n: 2, nombre: 'Need variable'};
@@ -160,66 +146,77 @@
       const personal = sec !== 'Familia';
       const huecos = del.filter((x) => x.exceso > 0).sort((a, b) => b.exceso - a.exceso)
         .map((x) => ({item: x.item, tipo: x.tipo, naturaleza: x.naturaleza, exceso: x.exceso, presupuesto: x.presupuesto, gastado: x.gastado}));
-      const riesgos = del.filter((x) => x.proyeccion != null && x.exceso === 0 && x.proyeccion > x.presupuesto * 1.05)
-        .map((x) => ({item: x.item, tipo: x.tipo, gastado: x.gastado, presupuesto: x.presupuesto, proyeccion: x.proyeccion, extra: x.proyeccion - x.presupuesto}))
-        .sort((a, b) => b.extra - a.extra);
-      // Se reserva el ritmo de los Must (no se pueden dejar de pagar); el de los demás se avisa pero sale de su propio saldo.
-      const reservaMust = riesgos.filter((r) => personal ? false : r.tipo === 'Must').reduce((a, r) => a + r.extra, 0);
       const deficit = huecos.reduce((a, x) => a + x.exceso, 0);
-      let porCubrir = deficit + reservaMust;
-      const saldo = new Map(del.map((x) => [x.item, x.restante]));
-      const fuentes = del.map((x) => ({x, f: nivelDeFuente(x, personal)})).filter((z) => z.f)
-        .sort((a, b) => a.f.n - b.f.n || b.x.restante - a.x.restante);
+      let porCubrir = deficit;
+      const saldo = {}; const nivel = {};
+      del.forEach((x) => { saldo[x.item] = x.restante; const f = nivelDe(x, personal); if (f) nivel[x.item] = f; });
       const recortes = [];
-      for (const {x, f} of fuentes) {
-        if (porCubrir <= 0) break;
-        const quita = Math.min(porCubrir, saldo.get(x.item));
-        if (quita <= 0) continue;
-        saldo.set(x.item, saldo.get(x.item) - quita); porCubrir -= quita;
-        recortes.push({item: x.item, nivel: f.nombre, orden: f.n, antes: x.restante, quita, despues: x.restante - quita});
-      }
-      const libre = del.filter((x) => !x.esAhorro && x.naturaleza === 'Variable' && (personal || (x.tipo && x.tipo !== 'Must')))
-        .map((x) => ({item: x.item, tipo: x.tipo, queda: saldo.get(x.item), presupuesto: x.presupuesto, gastado: x.gastado,
-          porDia: enCurso ? Math.floor(saldo.get(x.item) / Math.max(1, Math.round(diasMes * (1 - avance)))) : null}))
-        .sort((a, b) => b.queda - a.queda);
+      del.filter((x) => nivel[x.item] && x.restante > 0)
+        .sort((a, b) => nivel[a.item].n - nivel[b.item].n || b.restante - a.restante)
+        .forEach((x) => {
+          if (porCubrir <= 0) return;
+          const quita = Math.min(porCubrir, saldo[x.item]);
+          saldo[x.item] -= quita; porCubrir -= quita;
+          recortes.push({item: x.item, nivel: nivel[x.item].nombre, antes: x.restante, quita, despues: saldo[x.item]});
+        });
+      const gastables = del.filter((x) => !x.esAhorro && x.presupuesto > 0)
+        .map((x) => ({item: x.item, tipo: x.tipo, naturaleza: x.naturaleza, presupuesto: x.presupuesto, gastado: x.gastado, queda: saldo[x.item], nivel: nivel[x.item] ? nivel[x.item].n : 0}));
       const compromisos = del.filter((x) => (x.tipo === 'Must' || x.naturaleza === 'Fijo') && x.restante > 0);
       return {
-        seccion: sec, deficit, reservaMust, huecos, riesgos, recortes, falta: Math.max(0, porCubrir),
-        libre, libreTotal: libre.reduce((a, x) => a + x.queda, 0),
+        seccion: sec, personal, deficit, huecos, recortes, falta: Math.max(0, porCubrir), saldo, nivel: Object.fromEntries(Object.entries(nivel).map(([k, v]) => [k, v.n])),
+        gastables, libreTotal: gastables.filter((x) => x.naturaleza === 'Variable' && x.tipo !== 'Must').reduce((a, x) => a + x.queda, 0),
         protegido: compromisos.reduce((a, x) => a + x.restante, 0), protegidos: compromisos.length
       };
     });
-    // Salud del presupuesto (sobre lo presupuestado del mes)
+    // Salud del presupuesto (sobre lo presupuestado)
     const suma = (f) => items.filter(f).reduce((a, x) => a + x.presupuesto, 0);
     const ingresos = op.ingresos || 0;
     const ahorro = suma((x) => x.esAhorro);
-    const fam = (t) => suma((x) => x.seccion === 'Familia' && !x.esAhorro && x.tipo === t);
-    const must = fam('Must'); const need = fam('Need'); const want = fam('Want');
+    const must = suma((x) => x.seccion === 'Familia' && !x.esAhorro && x.tipo === 'Must');
     const consejos = [];
     if (ingresos > 0) {
       const tasa = ahorro / ingresos;
-      if (tasa >= 0.2) consejos.push({tipo: 'bien', texto: 'Ahorran e invierten el ' + Math.round(tasa * 100) + ' % de los ingresos. La meta sana es 20 % o más: van bien.'});
-      else consejos.push({tipo: 'ojo', texto: 'Ahorran e invierten el ' + Math.round(tasa * 100) + ' % de los ingresos. Lo recomendable es llegar al 20 %.'});
-      const base = must / ingresos;
-      if (base > 0.5) consejos.push({tipo: 'ojo', texto: 'Los gastos Must de la familia son el ' + Math.round(base * 100) + ' % de los ingresos. Con más del 50 % queda poco margen para imprevistos: no sumen compromisos fijos nuevos sin quitar otro.'});
+      consejos.push(tasa >= 0.2
+        ? {tipo: 'bien', texto: 'Ahorran e invierten el ' + Math.round(tasa * 100) + ' % de los ingresos. La meta sana es 20 % o más: van bien.'}
+        : {tipo: 'ojo', texto: 'Ahorran e invierten el ' + Math.round(tasa * 100) + ' % de los ingresos. Lo recomendable es llegar al 20 %.'});
+      if (must / ingresos > 0.5) consejos.push({tipo: 'ojo', texto: 'Los gastos Must de la familia son el ' + Math.round(must / ingresos * 100) + ' % de los ingresos. Con más del 50 % queda poco margen: no sumen compromisos fijos nuevos sin quitar otro.'});
     }
-    const fondo = items.find((x) => x.item === 'Fondo de Emergencia');
-    if (fondo && must > 0) consejos.push({tipo: 'info', texto: 'Meta del fondo de emergencia: entre ' + fmt(must * 3) + ' y ' + fmt(must * 6) + ' (3 a 6 meses de gastos Must). Úsenlo solo para imprevistos reales, no para cubrir gustos.'});
-    const repetidos = items.filter((x) => x.presupuesto > 0 && x.gastado > x.presupuesto * 1.5 && !x.esAhorro);
-    if (repetidos.length) consejos.push({tipo: 'ojo', texto: 'Se pasaron más de 50 %: ' + repetidos.map((x) => x.item).join(', ') + '. Si pasa dos meses seguidos, el presupuesto está corto: súbanlo y bajen otro ítem, o pongan un tope.'});
+    if (must > 0 && items.some((x) => x.item === 'Fondo de Emergencia')) consejos.push({tipo: 'info', texto: 'Meta del fondo de emergencia: entre ' + fmt(must * 3) + ' y ' + fmt(must * 6) + ' (3 a 6 meses de gastos Must). Es para imprevistos reales, no para gustos.'});
+    const muyPasados = items.filter((x) => x.presupuesto > 0 && x.gastado > x.presupuesto * 1.5 && !x.esAhorro);
+    if (muyPasados.length) consejos.push({tipo: 'ojo', texto: 'Se pasaron más de 50 %: ' + muyPasados.map((x) => x.item).join(', ') + '. Si se repite el próximo mes, el presupuesto está corto: súbanlo y bajen otro ítem.'});
     const wantFijos = items.filter((x) => x.tipo === 'Want' && x.naturaleza === 'Fijo' && !x.esAhorro && x.presupuesto > 0);
-    if (wantFijos.length) consejos.push({tipo: 'info', texto: 'Gastos Want fijos (suscripciones y clases): ' + wantFijos.map((x) => x.item).join(', ') + '. Son los primeros a revisar si un mes viene apretado, porque se pagan solos.'});
-    const sin = (movs || []).filter((m) => !m.categoria && !/recibid/i.test(m.tipo || ''));
-    if (sin.length) consejos.push({tipo: 'ojo', texto: 'Hay ' + sin.length + ' movimientos sin clasificar (' + fmt(sin.reduce((a, m) => a + m.monto, 0)) + '). Clasifíquenlos para que este plan sea exacto.'});
+    if (wantFijos.length) consejos.push({tipo: 'info', texto: 'Want fijos (se pagan solos): ' + wantFijos.map((x) => x.item).join(', ') + '. Son los primeros a revisar si un mes viene apretado.'});
     return {
-      avance, enCurso, diasMes, secciones,
-      salud: {ingresos, ahorro, must, need, want, consejos},
+      secciones,
+      salud: {ingresos, ahorro, must, consejos},
       supuestos: items.filter((x) => x.origen !== 'hoja').map((x) => ({item: x.item, naturaleza: x.naturaleza, origen: x.origen}))
     };
+  }
+
+  /* ¿Puedo gastar «monto» en «item» sin afectar compromisos? (sobre una sección del asesor)
+     Sin monto: cuánto es lo máximo. */
+  function puedoGastar(sec, item, monto) {
+    const propio = Math.max(0, sec.saldo[item] || 0);
+    const g = sec.gastables.find((x) => x.item === item) || {tipo: '', naturaleza: 'Variable'};
+    const tope = g.tipo === 'Must' ? 4 : 2; // un gasto Must puede usar hasta el ahorro Want; uno Want/Need solo otros variables
+    const fuentes = Object.keys(sec.nivel).filter((k) => k !== item && sec.nivel[k] <= tope && (sec.saldo[k] || 0) > 0)
+      .sort((a, b) => sec.nivel[a] - sec.nivel[b] || sec.saldo[b] - sec.saldo[a]);
+    const maximo = propio + fuentes.reduce((a, k) => a + sec.saldo[k], 0);
+    const base = {item, propio, maximo, falta: sec.falta};
+    if (monto == null || !(monto > 0)) return Object.assign(base, {veredicto: 'tope'});
+    if (sec.falta > 0) return Object.assign(base, {veredicto: 'no', motivo: 'deficit', faltaria: monto + sec.falta});
+    if (monto <= propio) return Object.assign(base, {veredicto: 'si', queda: propio - monto});
+    let necesita = monto - propio; const mover = [];
+    for (const k of fuentes) {
+      if (necesita <= 0) break;
+      const q = Math.min(necesita, sec.saldo[k]); mover.push({item: k, monto: q, queda: sec.saldo[k] - q}); necesita -= q;
+    }
+    if (necesita <= 0) return Object.assign(base, {veredicto: 'moviendo', mover});
+    return Object.assign(base, {veredicto: 'no', motivo: 'no-alcanza', faltaria: necesita});
   }
   const nf = (typeof Intl !== 'undefined') ? new Intl.NumberFormat('es-CO', {maximumFractionDigits: 0}) : null;
   function fmt(v) { return '$' + (nf ? nf.format(Math.round(v)) : String(Math.round(v))); }
 
-  const api = {consumo, grupos, secciones, pagos, resumen, asesor};
+  const api = {consumo, grupos, secciones, pagos, resumen, asesor, puedoGastar};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : this);
