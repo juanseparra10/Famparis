@@ -19,7 +19,7 @@
 .fam p, .fam h1, .fam h2 { margin: 0; }
 .fam h1 { font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; margin: 2px 0 6px; }
 .fam h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-fg-muted); margin: 24px 4px 8px; }
-.eyebrow { color: var(--color-fg-muted); font-size: 14px; text-transform: capitalize; min-height: 1.35em; }
+.eyebrow { color: var(--color-fg-muted); font-size: 14px; min-height: 1.35em; }
 .lead { color: var(--color-fg-muted); margin: 0 0 16px; }
 .lead b { color: var(--color-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
 .card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 20px; padding: 16px; }
@@ -36,7 +36,7 @@
 .bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--color-panel); }
 .bar b.t50 { left: 50%; } .bar b.t75 { left: 75%; }
 .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; color: var(--c, var(--color-fg)); background: color-mix(in srgb, var(--c, var(--color-fg)) 14%, transparent); white-space: nowrap; }
-.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
 .tile { text-align: center; padding: 12px 6px; }
 .tile .v { font-family: var(--font-anthropic-serif); font-size: 32px; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums; }
 .tile .k { font-size: 12px; color: var(--color-fg-muted); margin-top: 4px; }
@@ -73,7 +73,7 @@ button.chip.ok:hover { background: color-mix(in srgb, var(--color-fg) 9%, transp
 .catsel { font: inherit; font-size: 12.5px; max-width: 100%; margin: 3px 0 2px; padding: 2px 26px 2px 9px; border-radius: 99px; border: 1px solid var(--color-border-line); color: var(--color-fg); }
 .catsel.pend { color: var(--color-warn); border-color: var(--color-warn); font-weight: 600; }
 .catsel:disabled { opacity: 0.5; }
-.dh { font-size: 13px; font-weight: 600; color: var(--color-fg-muted); margin: 18px 4px 6px; text-transform: capitalize; }
+.dh { font-size: 13px; font-weight: 600; color: var(--color-fg-muted); margin: 18px 4px 6px; }
 .seg { display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: color-mix(in srgb, var(--color-fg) 8%, transparent); margin: 6px 0 4px; }
 .seg button { flex: 1; border: 0; background: none; padding: 6px 8px; border-radius: 8px; font: inherit; font-size: 13px; color: var(--color-fg); cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--color-bg); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
@@ -86,14 +86,22 @@ button.chip.ok:hover { background: color-mix(in srgb, var(--color-fg) 9%, transp
 .gh2 { font-size: 12.5px; color: var(--color-fg-muted); margin: 12px 6px 5px; font-variant-numeric: tabular-nums; }
 .gh { font-size: 13px; font-weight: 600; color: var(--color-fg-muted); margin: 20px 4px 6px; }
 .note { font-size: 12.5px; color: var(--color-fg-muted); margin: 8px 4px 0; }
-.tabbar { position: sticky; bottom: 62px; margin: 28px -16px 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: repeat(3, 1fr); background: color-mix(in srgb, var(--color-bg) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--color-border-line); z-index: 5; }
-.tabbar::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 62px; background: var(--color-bg); border-top: 1px solid var(--color-border-line); }
+.tabbar { position: sticky; bottom: 0; margin: 28px -16px 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px)); display: grid; grid-template-columns: repeat(4, 1fr); background: color-mix(in srgb, var(--color-bg) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--color-border-line); z-index: 5; }
 .tabbar button { background: none; border: 0; color: var(--color-fg-muted); display: flex; flex-direction: column; align-items: center; gap: 3px; font: inherit; font-size: 11px; padding: 6px 0; cursor: pointer; border-radius: 12px; }
 .tabbar button[aria-selected="true"] { color: var(--color-fg); font-weight: 600; }
 .tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .foot { font-size: 12px; color: var(--color-fg-muted); text-align: center; margin: 16px 0 0; padding-bottom: 6px; }
+.top-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.btn-act { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px; font-weight: 600; border: 0; border-radius: 99px; padding: 7px 12px; background: color-mix(in srgb, var(--color-fg) 9%, transparent); color: var(--color-fg); cursor: pointer; white-space: nowrap; }
+.btn-act svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.btn-act:disabled { opacity: .6; cursor: default; }
+.btn-act.girando svg { animation: gira 0.9s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .btn-act.girando svg { animation-duration: 2.5s; } }
+#estadoSync { margin: 0 4px 10px; min-height: 0; }
+#estadoSync:empty { display: none; }
 @media print {
-  .tabbar, .seg { display: none; }
+  .tabbar, .seg, .btn-act { display: none; }
   .tab[hidden] { display: block !important; }
   .tab { break-before: page; }
   .tab:first-of-type { break-before: auto; }
@@ -129,9 +137,11 @@ select.dash-select#filtroMes, select.dash-select#filtroCuenta { font: inherit; f
 
 <div class="fam" id="fam" hidden>
   <header>
-    <p class="eyebrow" id="mesTxt">—</p>
+    <div class="top-line"><p class="eyebrow" id="mesTxt">—</p>
+      <button type="button" class="btn-act" id="btnActualizar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>Actualizar ahora</button></div>
     <h1 id="titulo">Presupuesto Famparis</h1>
     <select class="dash-select" id="filtroMes" aria-label="Mes que estás viendo" style="margin:2px 0 10px"></select>
+    <p class="note" id="estadoSync" aria-live="polite"></p>
     <p class="lead">Llevas <b id="leadGastado">—</b> gastados de <b id="leadPres">—</b> presupuestados este mes.</p>
   </header>
 

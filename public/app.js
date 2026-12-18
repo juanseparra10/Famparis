@@ -16,17 +16,34 @@
     return b;
   };
   const horaN = (x) => String(x || '').split(':').map((p) => p.padStart(2, '0')).join(':');
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   const mesTxt = (m) => { const [y, mm] = m.split('-').map(Number); return new Date(Date.UTC(y, mm - 1, 1)).toLocaleDateString('es-CO', {month: 'long', year: 'numeric', timeZone: 'UTC'}); };
 
+  /* ---------- Acceso a datos ----------
+     En Netlify usa /api/*. La versión en Claude define window.FAMPARIS_API con la misma forma
+     (llamar devuelve {status, ok, data}) y, además, sincronizar() para traer los correos al momento. */
+  const API = window.FAMPARIS_API || {
+    sondeoMs: 10000,
+    async llamar(ruta, opts) {
+      const o = opts || {};
+      const qs = o.query ? '?' + new URLSearchParams(o.query).toString() : '';
+      const r = await fetch('/api/' + ruta + qs, o.body === undefined ? {credentials: 'same-origin', cache: 'no-store'} : {method: 'POST', headers: {'content-type': 'application/json'}, credentials: 'same-origin', body: JSON.stringify(o.body)});
+      const data = await r.json().catch(() => ({}));
+      return {status: r.status, ok: r.ok, data};
+    }
+  };
+
   /* ---------- Datos ---------- */
-  let timer = null; let cargando = false;
+  let timer = null; let cargando = false; let enCola = null;
   async function cargar(forzar) {
-    if (cargando) return; cargando = true;
+    if (cargando) { if (forzar) enCola = forzar; return; } // no perder una recarga pedida mientras otra está en curso
+    cargando = true;
     try {
-      const url = '/api/data?mes=' + encodeURIComponent(S.mes || '') + (forzar || !S.v ? '' : '&v=' + S.v);
-      const r = await fetch(url, {credentials: 'same-origin', cache: 'no-store'});
+      const query = {mes: S.mes || ''};
+      if (forzar === 'duro') query.forzar = '1'; else if (!forzar && S.v) query.v = S.v;
+      const r = await API.llamar('data', {query});
       if (r.status === 401) { mostrarLogin(); return; }
-      const d = await r.json();
+      const d = r.data;
       if (!r.ok) throw new Error(d.error || 'Error');
       vivo(true);
       if (d.unchanged) return;
@@ -36,7 +53,10 @@
       render();
     } catch (e) {
       vivo(false, e && e.message);
-    } finally { cargando = false; }
+    } finally {
+      cargando = false;
+      if (enCola) { const f = enCola; enCola = null; await cargar(f); }
+    }
   }
   function vivo(ok, txt) {
     $('vivo').className = 'vivo' + (ok ? '' : ' off');
@@ -44,18 +64,22 @@
   }
   function iniciarSondeo() {
     clearInterval(timer);
-    timer = setInterval(() => { if (!document.hidden) cargar(false); }, 5000);
+    timer = setInterval(() => { if (!document.hidden) cargar(false); }, API.sondeoMs || 10000);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(false); });
 
   /* ---------- Login ---------- */
-  function mostrarLogin() { $('fam').hidden = true; $('login').hidden = false; $('clave').focus(); }
+  function mostrarLogin() {
+    const ya = !$('login').hidden;
+    $('fam').hidden = true; $('login').hidden = false;
+    if (!ya) $('clave').focus();
+  }
   $('formLogin').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     $('loginErr').textContent = '';
     try {
-      const r = await fetch('/api/login', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({password: $('clave').value}), credentials: 'same-origin'});
-      const d = await r.json().catch(() => ({}));
+      const r = await API.llamar('login', {body: {password: $('clave').value}});
+      const d = r.data;
       if (!r.ok) { $('loginErr').textContent = d.error || 'No pude entrar'; return; }
       $('clave').value = '';
       S.v = null; cargar(true);
@@ -74,10 +98,10 @@
       return /recibid/i.test(m.tipo) ? 'entrada' : 'pend';
     };
 
-    $('mesTxt').textContent = mesTxt(S.mes);
+    $('mesTxt').textContent = cap(mesTxt(S.mes));
     const sel = $('filtroMes');
     if (sel.options.length !== S.meses.length || Array.from(sel.options).some((o, i) => o.value !== S.meses[i])) {
-      sel.replaceChildren(...S.meses.map((m) => { const o = new Option(mesTxt(m), m); return o; }));
+      sel.replaceChildren(...S.meses.map((m) => { const o = new Option(cap(mesTxt(m)), m); return o; }));
     }
     sel.value = S.mes;
     $('leadGastado').textContent = money(res.gastado);
@@ -182,12 +206,12 @@
     if (S.fMov === 'rev') list = list.filter((x) => x.m.revisar === 'Sí');
     list.sort((a, b) => (a.m.fecha < b.m.fecha ? 1 : a.m.fecha > b.m.fecha ? -1 : horaN(b.m.hora) < horaN(a.m.hora) ? -1 : 1));
     const cont = $('listaMov');
-    if (!list.length) { cont.replaceChildren(msg(S.fMov === 'todos' && !S.fCuenta ? 'Todavía no hay movimientos este mes.' : 'Nada por aquí. Todo está clasificado.')); return; }
+    if (!list.length) { cont.replaceChildren(msg(S.fMov === 'todos' && !S.fCuenta ? 'Todavía no hay movimientos este mes.' : S.fMov === 'todos' ? 'No hay movimientos de esta cuenta este mes.' : 'Nada por aquí. Todo está clasificado.')); return; }
     const out = []; let box = null; let last = null;
     for (const {m, k} of list) {
       if (m.fecha !== last) {
         last = m.fecha;
-        out.push(h('div', 'dh', new Date(m.fecha + 'T00:00:00Z').toLocaleDateString('es-CO', {weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC'})));
+        out.push(h('div', 'dh', cap(new Date(m.fecha + 'T00:00:00Z').toLocaleDateString('es-CO', {weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC'}))));
         box = h('div', 'list'); out.push(box);
       }
       const row = h('div', 'row'); const g = h('div', 'grow');
@@ -204,7 +228,7 @@
       }
       t2.appendChild(document.createTextNode([m.hora, [m.banco, m.titular].filter(Boolean).join(' ')].filter(Boolean).join(' · ')));
       g.appendChild(t2); row.appendChild(g);
-      const entra = m.categoria === 'Ingreso' || m.categoria === 'Interno' || k === 'entrada';
+      const entra = m.categoria === 'Ingreso' || (m.categoria === 'Interno' && /recibid/i.test(m.tipo)) || k === 'entrada';
       const mute = m.categoria === 'Pago tarjeta' || m.categoria === 'Interno';
       row.appendChild(h('div', 'amt num' + (entra ? ' in' : mute ? ' mute' : ''), (entra ? '+' : '') + money(m.monto)));
       box.appendChild(row);
@@ -237,9 +261,9 @@
     sel.disabled = true; S.guardando++;
     $('estadoGuardar').textContent = 'Guardando…';
     try {
-      const r = await fetch('/api/categorizar', {method: 'POST', headers: {'content-type': 'application/json'}, credentials: 'same-origin', body: JSON.stringify({mes: S.mes, fila: m.fila, descripcion: m.descripcion, categoria: nuevo})});
-      const d = await r.json().catch(() => ({}));
-      if (r.status === 401) { mostrarLogin(); return; }
+      const r = await API.llamar('categorizar', {body: {mes: S.mes, fila: m.fila, descripcion: m.descripcion, categoria: nuevo}});
+      const d = r.data;
+      if (r.status === 401) { sel.value = previo; sel.disabled = false; mostrarLogin(); return; }
       if (!r.ok) throw new Error(d.error || 'No se pudo guardar');
       m.categoria = nuevo; m.revisar = '';
       $('estadoGuardar').textContent = 'Guardado en la hoja.';
@@ -267,8 +291,8 @@
     ev.preventDefault();
     const btn = $('mGuardar'); btn.disabled = true; $('estadoGuardar').textContent = 'Guardando…';
     try {
-      const r = await fetch('/api/agregar', {method: 'POST', headers: {'content-type': 'application/json'}, credentials: 'same-origin', body: JSON.stringify({titular: $('mQuien').value, monto: Number($('mMonto').value), descripcion: $('mDesc').value, categoria: $('mItem').value, fecha: $('mFecha').value, hora: $('mHora').value})});
-      const d = await r.json().catch(() => ({}));
+      const r = await API.llamar('agregar', {body: {titular: $('mQuien').value, monto: Number($('mMonto').value), descripcion: $('mDesc').value, categoria: $('mItem').value, fecha: $('mFecha').value, hora: $('mHora').value}});
+      const d = r.data;
       if (r.status === 401) { mostrarLogin(); return; }
       if (!r.ok) throw new Error(d.error || 'No se pudo guardar');
       $('estadoGuardar').textContent = 'Gasto guardado en la hoja.';
@@ -280,8 +304,8 @@
   async function confirmar(m, btn) {
     btn.disabled = true; $('estadoGuardar').textContent = 'Guardando…';
     try {
-      const r = await fetch('/api/categorizar', {method: 'POST', headers: {'content-type': 'application/json'}, credentials: 'same-origin', body: JSON.stringify({mes: S.mes, fila: m.fila, descripcion: m.descripcion, categoria: m.categoria})});
-      const d = await r.json().catch(() => ({}));
+      const r = await API.llamar('categorizar', {body: {mes: S.mes, fila: m.fila, descripcion: m.descripcion, categoria: m.categoria}});
+      const d = r.data;
       if (r.status === 401) { mostrarLogin(); return; }
       if (!r.ok) throw new Error(d.error || 'No se pudo guardar');
       m.revisar = ''; $('estadoGuardar').textContent = 'Marcado como revisado.';
@@ -347,6 +371,28 @@
     }
     cont.replaceChildren(...out);
   }
+
+  /* ---------- Actualizar ahora ---------- */
+  let seguimiento = [];
+  async function actualizarAhora() {
+    const btn = $('btnActualizar'); const est = $('estadoSync');
+    btn.disabled = true; btn.classList.add('girando'); est.textContent = 'Actualizando…';
+    try {
+      let r = null;
+      if (API.sincronizar) r = await API.sincronizar();
+      S.v = null; await cargar('duro');
+      if (r && r.mensaje) est.textContent = r.mensaje;
+      else est.textContent = $('vivo').classList.contains('off') ? 'No pude leer la hoja. Intenta de nuevo en un momento.' : 'Datos de la hoja recargados. Los correos se pasan solos a la hoja cada hora.';
+      if (r && r.seguirMs) {
+        // Los correos tardan 1 a 3 minutos en llegar a la hoja: se revisa varias veces seguidas.
+        seguimiento.forEach(clearTimeout);
+        seguimiento = r.seguirMs.map((ms) => setTimeout(() => cargar(true), ms));
+      }
+    } catch (e) {
+      est.textContent = (e && e.message) || 'No se pudo actualizar.';
+    } finally { btn.disabled = false; btn.classList.remove('girando'); }
+  }
+  $('btnActualizar').addEventListener('click', actualizarAhora);
 
   /* ---------- Controles ---------- */
   const TABS = ['metricas', 'movimientos', 'pagos', 'presupuestos'];

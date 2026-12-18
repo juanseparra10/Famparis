@@ -63,5 +63,40 @@ assert.ok(!L.autenticado({headers: {}}));
   assert.deepStrictEqual(llamadas[0][1].data.data.map((d) => d.range), ['2026-12!G5', '2026-12!J5']);
   const r2 = await cat({httpMethod: 'POST', headers: h, body: JSON.stringify({mes: '2026-12', fila: 5, descripcion: 'OTRA COSA', categoria: 'Salud'})});
   assert.strictEqual(r2.statusCode, 409);
+
+  // Fecha serial escrita como texto (gasto en efectivo guardado en una celda sin formato de fecha)
+  assert.strictEqual(L.fechaDe('46373'), '2026-12-17');
+  assert.strictEqual(L.fechaDe(46373), '2026-12-17');
+  assert.strictEqual(L.fechaDe('17/12/2026'), '2026-12-17');
+  assert.strictEqual(L.fechaDe('123'), null);
+  assert.strictEqual(L.parseMovimientos([['Fecha', 'Monto', 'Categoría'], ['46373', '5000', '']])[0].fecha, '2026-12-17');
+
+  // data: 2 lecturas por actualización (presupuesto + batchGet de movimientos), caché compartida y respaldo si batchGet falla
+  const data = require('../netlify/functions/data.js');
+  const lect = [];
+  const hojaMov = [['Fecha', 'Banco', 'Tarjeta/Cuenta', 'Descripción', 'Monto', 'Tipo', 'Categoría', 'Hora'], ['10/12/2026', 'DAVIbank', 'Visa', 'D1', '10.000', 'Compra', 'Mercado', '9:00']];
+  const presVals = [[], ...Object.entries(nombres)];
+  L.listarMeses = async () => { lect.push('meta'); return ['2026-11', '2026-12']; };
+  L.leerValores = async (id, r) => { lect.push(r); return id === L.BUD_ID ? presVals : r.startsWith('Saldos') ? [] : r.startsWith('Vencimientos') ? [] : hojaMov; };
+  L.leerVarios = async (id, rs) => { lect.push(rs.join('|')); return [hojaMov, [], []]; };
+  const d1 = await data.handler({headers: h, queryStringParameters: {}});
+  assert.strictEqual(d1.statusCode, 200);
+  const b1 = JSON.parse(d1.body); assert.strictEqual(b1.mes, '2026-12'); assert.strictEqual(b1.movimientos.length, 1);
+  assert.deepStrictEqual(lect.filter((x) => x !== 'meta').length, 2);
+  const d2 = await data.handler({headers: h, queryStringParameters: {mes: '2026-12', v: b1.v}});
+  assert.deepStrictEqual(JSON.parse(d2.body), {unchanged: true, v: b1.v});
+  assert.strictEqual(lect.filter((x) => x !== 'meta').length, 2, 'la segunda consulta usa la caché');
+  await data.handler({headers: h, queryStringParameters: {mes: '2026-12', forzar: '1'}});
+  assert.strictEqual(lect.filter((x) => x !== 'meta').length, 4, 'forzar=1 vuelve a leer');
+  L.leerVarios = async () => { throw new Error('Unable to parse range: Saldos!A1:E20'); };
+  data.limpiar('2026-12');
+  const d3 = await data.handler({headers: h, queryStringParameters: {mes: '2026-12'}});
+  assert.strictEqual(d3.statusCode, 200, 'si falta una pestaña opcional, se lee por partes');
+  L.leerValores = async () => { const e = new Error('Quota exceeded'); e.code = 429; throw e; };
+  data.limpiar('2026-12');
+  assert.strictEqual((await data.handler({headers: h, queryStringParameters: {mes: '2026-12'}})).statusCode, 429);
+
+  // Artefacto: el adaptador y el HTML generado
+  require('./artefacto.js');
   console.log('Todas las pruebas pasaron');
 })().catch((e) => { console.error(e); process.exit(1); });
