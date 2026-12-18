@@ -209,7 +209,11 @@
       : plata < sobre ? 'El presupuesto no alcanza: en el papel a los variables les quedan ' + money(sobre) + ', pero la plata libre real es ' + money(plata) + '. La diferencia (' + money(sobre - plata) + ') son deudas de meses anteriores, gastos que no están en el presupuesto o pagos ya hechos que la app no ve. Miren «Cómo se calcula».'
       : 'Hay ' + money(plata) + ' libres en cuentas, pero el presupuesto de variables deja ' + money(sobre) + '. Gastar más se comería compromisos o ahorros.';
     const faltante = !C.hayDatos || !mesActual ? 0 : (X.personal ? [persona] : C.personas).filter(Boolean).reduce((a, q) => a + Math.max(0, -q.libre), 0);
-    if (faltante > 0) $('asePlataLinea').textContent += ' Ojo: con lo que hay en cuentas faltan ' + money(faltante) + ' para cubrir lo comprometido del mes. Si no son pagos ya hechos sin clasificar, el presupuesto del mes está corto en esa cantidad.';
+    if (faltante > 0) {
+      $('asePlataLinea').textContent = 'El presupuesto no alcanza: con lo que hay en cuentas faltan ' + money(faltante) + ' para cubrir lo comprometido del mes' +
+        (sobre > 0 ? ', así que los ' + money(sobre) + ' que en el papel quedan para variables no están en la realidad' : '') +
+        '. Puede ser deuda de meses anteriores, gastos por fuera del presupuesto o pagos ya hechos sin clasificar: miren «Cómo se calcula».';
+    }
     const det = [];
     if (C.hayDatos && mesActual) {
       (X.personal ? [persona] : C.personas).filter(Boolean).forEach((q) => {
