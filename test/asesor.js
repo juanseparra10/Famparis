@@ -83,6 +83,47 @@ assert.strictEqual(J.libreTotal, 225000);
 assert.strictEqual(Calc.puedoGastar(J, 'Entretenimiento JS', 300000).veredicto, 'no', 'un gasto personal no sale del ahorro');
 assert.ok(A.supuestos.some((s) => s.item === 'Vacaciones'));
 
+// Plata real: cuentas − tarjetas por pagar − parte de la tarjeta familiar − pagos de la casa − fijos/ahorros personales
+assert.deepStrictEqual(D.parseReparto([['', '', '', '', '$271', '54%', '46%']]), {Paula: 0.54, JS: 0.46});
+assert.strictEqual(D.parseColchon([['Colchón', '$1.500.000,00']]), 1500000);
+const sal = D.parseSaldos([['Cuenta', 'Saldo', 'Fecha', 'Hora', 'Tipo', 'Próximo pago'],
+  ['Bancolombia JS', '$3.000.000', '01/12/2026', '08:00', 'Cuenta'], ['Bancolombia Paula', '$2.000.000', '01/12/2026', '08:00', 'Cuenta'],
+  ['TC DAVIbank', '-$4.000.000', '01/12/2026', '08:00', 'Tarjeta', '$1.000.000'], ['TC BBVA', '-$9.000.000', '01/12/2026', '08:00', 'Tarjeta', '$500.000']]);
+assert.strictEqual(sal[2].proximo, 1000000);
+const movC = [{fecha: '2026-12-05', hora: '10:00', banco: 'DAVIbank', categoria: 'Fines de semana', monto: 100000, tipo: 'Compra', titular: 'JS'}];
+const saldosC = D.calcularSaldos(sal, movC);
+assert.strictEqual(saldosC.find((x) => x.cuenta === 'TC DAVIbank').porPagar, 1100000, 'próximo pago + compras posteriores');
+assert.strictEqual(saldosC.find((x) => x.cuenta === 'TC BBVA').porPagar, 500000);
+const presC = [
+  {item: 'Fines de semana', grupo: 'G', seccion: 'Familia', presupuesto: 500000, tipo: 'Need', tc: 500000, paula: 0, js: 0},
+  {item: 'Cuota Castropol', grupo: 'C', seccion: 'Familia', presupuesto: 2000000, tipo: 'Must', tc: 0, paula: 1000000, js: 1000000},
+  {item: 'Netflix', grupo: 'C', seccion: 'Familia', presupuesto: 40000, tipo: 'Want', tc: 40000, paula: 0, js: 0},
+  {item: 'Ahorro personal JS', grupo: 'A', seccion: 'JS', presupuesto: 300000, tipo: '', tc: 0, paula: 0, js: 0},
+  {item: 'Entretenimiento JS', grupo: 'P', seccion: 'JS', presupuesto: 200000, tipo: '', tc: 0, paula: 0, js: 0}
+];
+const consC = Calc.consumo(presC, movC);
+const PC = Calc.pagos(consC, movC, {}, '2026-12-10', '2026-12', {});
+const CC = Calc.caja(consC, saldosC, PC, {naturaleza: N, ahorros: D.AHORROS, reparto: {Paula: 0.54, JS: 0.46}, colchon: 1000000});
+const js = CC.personas.find((x) => x.persona === 'JS'); const pa = CC.personas.find((x) => x.persona === 'Paula');
+// TC familiar: 1.100.000 por pagar + Netflix (fijo) 40.000 aún por cargar = 1.140.000 → JS 46 %, Paula 54 %
+assert.strictEqual(CC.totalTcFam, 1140000);
+assert.strictEqual(js.parteTc, Math.round(1140000 * 0.46));
+assert.strictEqual(js.tarjetasPropias, 500000);
+assert.strictEqual(js.pendFamilia, 1000000, 'Castropol de JS');
+assert.strictEqual(js.pendPersonal, 300000, 'solo su ahorro; Entretenimiento JS es variable');
+assert.strictEqual(js.colchon, 460000);
+assert.strictEqual(js.libre, 3000000 - 500000 - 524400 - 1000000 - 300000 - 460000);
+assert.strictEqual(pa.libre, 2000000 - Math.round(1140000 * 0.54) - 1000000 - 540000);
+assert.strictEqual(CC.familia, Math.max(0, js.libre + pa.libre));
+// Con la plata real como tope: el presupuesto de Fines de semana deja 400.000, pero la plata no alcanza
+const AC = Calc.asesor(consC, movC, {naturaleza: N, ahorros: D.AHORROS});
+const FC = AC.secciones.find((x) => x.seccion === 'Familia');
+const r1 = Calc.puedoGastar(FC, 'Fines de semana', 300000, 200000);
+assert.strictEqual(r1.veredicto, 'no'); assert.strictEqual(r1.motivo, 'plata'); assert.strictEqual(r1.faltaria, 100000);
+assert.strictEqual(Calc.puedoGastar(FC, 'Fines de semana', 150000, 200000).veredicto, 'si');
+assert.strictEqual(Calc.puedoGastar(FC, 'Fines de semana', null, 200000).maximo, 200000);
+assert.strictEqual(Calc.puedoGastar(FC, 'Fines de semana', null, 200000).limita, 'plata');
+
 // Botón de Netlify: lanza la tarea de Claude por API, con espera de 2 minutos
 (async () => {
   process.env.SESSION_SECRET = process.env.SESSION_SECRET || 'prueba';

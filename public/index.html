@@ -120,6 +120,13 @@ select.dash-select#filtroMes, select.dash-select#filtroCuenta { font: inherit; f
 .login button { width: 100%; font: inherit; font-size: 17px; font-weight: 600; padding: 12px; border-radius: 12px; border: 0; background: var(--color-fg); color: var(--color-bg); cursor: pointer; }
 .login .err { color: var(--color-bad); min-height: 1.4em; font-size: 14px; margin-top: 10px; }
 #asePregunta .frow { flex-direction: column; }
+.ase-det { margin-top: 10px; font-size: 13.5px; }
+.ase-det summary { cursor: pointer; color: var(--color-fg-muted); font-weight: 600; }
+.ase-det .who { font-weight: 600; margin: 10px 0 2px; }
+.ase-det .ln { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+.ase-det .ln span:last-child { white-space: nowrap; }
+.ase-det .ln.tot { border-top: 1px solid var(--color-border-line); margin-top: 3px; padding-top: 4px; font-weight: 600; }
+.ase-det .aviso { color: var(--color-warn); margin: 6px 0 0; }
 .ase-res { margin-top: 12px; }
 .ase-res .veredicto { font-family: var(--font-anthropic-serif); font-size: 30px; line-height: 1.1; color: var(--c, var(--color-fg)); margin: 0 0 6px; }
 .ase-res p { margin: 0 0 6px; }
@@ -246,7 +253,12 @@ select.dash-select#filtroMes, select.dash-select#filtroCuenta { font: inherit; f
   <section class="tab" id="asesor" hidden>
     <h2 style="margin-top:8px">Asesor</h2>
     <div class="seg" id="segAse" role="group" aria-label="Bloque del presupuesto"></div>
-    <div class="card" style="margin-top:10px" id="asePregunta">
+    <div class="card hero" style="margin-top:10px" id="asePlata">
+      <p class="label" id="asePlataLabel">—</p><p class="big" id="asePlataBig">—</p>
+      <p class="note" style="margin:0" id="asePlataLinea"></p>
+      <details class="ase-det"><summary>Cómo se calcula</summary><div id="asePlataDet"></div></details>
+    </div>
+    <div class="card" style="margin-top:12px" id="asePregunta">
       <p class="label" style="color:var(--color-fg-muted);font-size:14px;margin-bottom:8px">¿Puedo gastar…</p>
       <div class="frow"><select class="dash-select fld" id="aseItem" aria-label="En qué"></select>
         <input class="fld" type="number" id="aseMonto" inputmode="numeric" min="1" step="1000" placeholder="¿Cuánto?" aria-label="Cuánto"></div>

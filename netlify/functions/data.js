@@ -10,7 +10,7 @@ let mesesCache = {t: 0, v: []};
 const movCache = new Map(); // meses anteriores que necesitan los saldos
 
 async function leerMov(mes) {
-  const rangos = [`${mes}!A1:K800`, 'Vencimientos!A1:C60', 'Saldos!A1:E20'];
+  const rangos = [`${mes}!A1:K800`, 'Vencimientos!A1:D60', 'Saldos!A1:F20'];
   try { return await L.leerVarios(L.MOV_ID, rangos); } catch (e) {
     // Si falta una pestaña opcional (Vencimientos o Saldos), batchGet falla completo: se lee por partes.
     return Promise.all([L.leerValores(L.MOV_ID, rangos[0]), L.leerValores(L.MOV_ID, rangos[1]).catch(() => []), L.leerValores(L.MOV_ID, rangos[2]).catch(() => [])]);
@@ -38,7 +38,7 @@ async function cargar(mes, meses) {
     const movs = [].concat(movimientos, ...(await Promise.all(otros.map(movimientosDe))));
     saldos = L.calcularSaldos(base, movs);
   }
-  const payload = {presupuesto: L.parsePresupuesto(pres), movimientos, venc: L.parseVencimientos(venc), auto: L.parseAuto(venc), naturaleza: L.parseNaturaleza(venc), ingresos: L.parseIngresos(pres), saldos};
+  const payload = {presupuesto: L.parsePresupuesto(pres), movimientos, venc: L.parseVencimientos(venc), auto: L.parseAuto(venc), naturaleza: L.parseNaturaleza(venc), ingresos: L.parseIngresos(pres), reparto: L.parseReparto(pres), colchon: L.parseColchon(pres), saldos};
   cache.set(mes, {t: Date.now(), payload});
   return payload;
 }
@@ -55,7 +55,7 @@ exports.handler = async (event) => {
     const d = await cargar(mes, meses);
     const v = crypto.createHash('sha1').update(JSON.stringify([mes, meses, d])).digest('hex').slice(0, 16);
     if (p.v && p.v === v) return L.json(200, {unchanged: true, v});
-    return L.json(200, {mes, meses, v, presupuesto: d.presupuesto, movimientos: d.movimientos, venc: d.venc, auto: d.auto, naturaleza: d.naturaleza, ingresos: d.ingresos, ahorros: L.AHORROS, saldos: d.saldos, items: L.SEGUIR, especiales: L.ESPECIALES, actualizado: new Date().toISOString()});
+    return L.json(200, {mes, meses, v, presupuesto: d.presupuesto, movimientos: d.movimientos, venc: d.venc, auto: d.auto, naturaleza: d.naturaleza, ingresos: d.ingresos, reparto: d.reparto, colchon: d.colchon, ahorros: L.AHORROS, saldos: d.saldos, items: L.SEGUIR, especiales: L.ESPECIALES, actualizado: new Date().toISOString()});
   } catch (e) {
     console.error('data', e && e.message);
     const limite = e && (e.code === 429 || (e.response && e.response.status === 429));

@@ -88,7 +88,7 @@ assert.ok(!L.autenticado({headers: {}}));
   assert.strictEqual(lect.filter((x) => x !== 'meta').length, 2, 'la segunda consulta usa la caché');
   await data.handler({headers: h, queryStringParameters: {mes: '2026-12', forzar: '1'}});
   assert.strictEqual(lect.filter((x) => x !== 'meta').length, 4, 'forzar=1 vuelve a leer');
-  L.leerVarios = async () => { throw new Error('Unable to parse range: Saldos!A1:E20'); };
+  L.leerVarios = async () => { throw new Error('Unable to parse range: Saldos!A1:F20'); };
   data.limpiar('2026-12');
   const d3 = await data.handler({headers: h, queryStringParameters: {mes: '2026-12'}});
   assert.strictEqual(d3.statusCode, 200, 'si falta una pestaña opcional, se lee por partes');

@@ -193,18 +193,68 @@
     };
   }
 
+  /* ---------- Plata real ----------
+     Cuánta plata hay HOY para gastos variables sin tocar compromisos ni el flujo del próximo mes.
+     Por persona (los sueldos llegan a fin de mes, así que la plata de hoy debe alcanzar para todo lo pendiente):
+       plata en sus cuentas y efectivo
+       − lo que toca pagar de sus tarjetas personales (próximo pago + compras posteriores)
+       − su parte de la tarjeta familiar y de lo que aún se cargará a ella (Must, fijos)
+       − pagos de la casa que le tocan y aún no ha hecho (Must, fijos y ahorros)
+       − sus fijos y ahorros personales que faltan
+       − su parte del colchón
+     Lo que se puede gastar en variables es lo menor entre esa plata y lo que queda del presupuesto. */
+  function caja(cons, saldos, pagosRes, o) {
+    const op = o || {}; const nat = op.naturaleza || {}; const ahorros = new Set(op.ahorros || []);
+    const reparto = op.reparto || {Paula: 0.5, JS: 0.5}; const colchon = op.colchon || 0;
+    const comprometido = (c) => c.tipo === 'Must' || (nat[c.item] && nat[c.item].valor === 'Fijo') || ahorros.has(c.item);
+    const porItem = new Map(cons.map((c) => [c.item, c]));
+    const duenio = (s) => (/paula/i.test(s.cuenta) ? 'Paula' : /\bjs\b|juanse|bbva/i.test(s.cuenta) ? 'JS' : 'Familia');
+    const ss = saldos || [];
+    const tcFamilia = ss.filter((s) => s.tipo === 'Tarjeta' && duenio(s) === 'Familia');
+    const pendTc = ((pagosRes && pagosRes.pagadores) || []).filter((p) => p.id === 'tc')
+      .reduce((a, p) => a + p.items.filter((i) => porItem.get(i.item) && comprometido(porItem.get(i.item))).reduce((b, i) => b + i.pendiente, 0), 0);
+    const totalTcFam = tcFamilia.reduce((a, s) => a + (s.porPagar || 0), 0) + pendTc;
+    const personas = ['JS', 'Paula'].map((p) => {
+      const mias = ss.filter((s) => duenio(s) === p);
+      const cuentas = mias.filter((s) => s.tipo !== 'Tarjeta').reduce((a, s) => a + s.actual, 0);
+      const tarjetas = mias.filter((s) => s.tipo === 'Tarjeta');
+      const tarjetasPropias = tarjetas.reduce((a, s) => a + (s.porPagar || 0), 0);
+      const parteTc = Math.round(totalTcFam * (reparto[p] || 0));
+      const pag = ((pagosRes && pagosRes.pagadores) || []).find((x) => x.id === (p === 'JS' ? 'js' : 'paula'));
+      const pendFamilia = pag ? pag.items.filter((i) => porItem.get(i.item) && comprometido(porItem.get(i.item))).reduce((a, i) => a + i.pendiente, 0) : 0;
+      // Lo que se descuenta solo (columna «Se descuenta solo de» de Vencimientos) cuenta como pagado.
+      const pendPersonal = cons.filter((c) => c.seccion === p && comprometido(c) && !(op.auto || {})[c.item]).reduce((a, c) => a + Math.max(0, c.presupuesto - c.gastado), 0);
+      const colch = Math.round(colchon * (reparto[p] || 0));
+      const libre = cuentas - tarjetasPropias - parteTc - pendFamilia - pendPersonal - colch;
+      return {
+        persona: p, cuentas, tarjetasPropias, parteTc, pendFamilia, pendPersonal, colchon: colch, libre,
+        sinProximo: tarjetas.concat(tcFamilia).filter((s) => !s.conProximo).map((s) => s.cuenta),
+        reparto: reparto[p] || 0, hayCuentas: mias.some((s) => s.tipo !== 'Tarjeta')
+      };
+    });
+    return {
+      personas, totalTcFam, pendTc, colchon,
+      // Para la familia cuenta la plata de los dos junta: si a uno le falta, lo cubre lo que le sobra al otro.
+      familia: Math.max(0, personas.reduce((a, x) => a + x.libre, 0)),
+      tarjetaFamilia: tcFamilia.map((s) => s.cuenta), hayDatos: ss.length > 0
+    };
+  }
+
   /* ¿Puedo gastar «monto» en «item» sin afectar compromisos? (sobre una sección del asesor)
      Sin monto: cuánto es lo máximo. */
-  function puedoGastar(sec, item, monto) {
+  function puedoGastar(sec, item, monto, plata) {
     const propio = Math.max(0, sec.saldo[item] || 0);
+    const real = plata == null ? Infinity : Math.max(0, plata); // plata real libre hoy (sin compromisos ni próximo mes)
     const g = sec.gastables.find((x) => x.item === item) || {tipo: '', naturaleza: 'Variable'};
     const tope = g.tipo === 'Must' ? 4 : 2; // un gasto Must puede usar hasta el ahorro Want; uno Want/Need solo otros variables
     const fuentes = Object.keys(sec.nivel).filter((k) => k !== item && sec.nivel[k] <= tope && (sec.saldo[k] || 0) > 0)
       .sort((a, b) => sec.nivel[a] - sec.nivel[b] || sec.saldo[b] - sec.saldo[a]);
-    const maximo = propio + fuentes.reduce((a, k) => a + sec.saldo[k], 0);
-    const base = {item, propio, maximo, falta: sec.falta};
-    if (monto == null || !(monto > 0)) return Object.assign(base, {veredicto: 'tope'});
+    const maximoPres = propio + fuentes.reduce((a, k) => a + sec.saldo[k], 0);
+    const maximo = Math.min(maximoPres, real);
+    const base = {item, propio: Math.min(propio, real), propioPres: propio, maximo, maximoPres, real: plata == null ? null : real, falta: sec.falta};
+    if (monto == null || !(monto > 0)) return Object.assign(base, {veredicto: 'tope', limita: maximoPres > real ? 'plata' : 'presupuesto'});
     if (sec.falta > 0) return Object.assign(base, {veredicto: 'no', motivo: 'deficit', faltaria: monto + sec.falta});
+    if (monto > real && monto <= maximoPres) return Object.assign(base, {veredicto: 'no', motivo: 'plata', faltaria: monto - real});
     if (monto <= propio) return Object.assign(base, {veredicto: 'si', queda: propio - monto});
     let necesita = monto - propio; const mover = [];
     for (const k of fuentes) {
@@ -217,6 +267,6 @@
   const nf = (typeof Intl !== 'undefined') ? new Intl.NumberFormat('es-CO', {maximumFractionDigits: 0}) : null;
   function fmt(v) { return '$' + (nf ? nf.format(Math.round(v)) : String(Math.round(v))); }
 
-  const api = {consumo, grupos, secciones, pagos, resumen, asesor, puedoGastar};
+  const api = {consumo, grupos, secciones, pagos, resumen, asesor, puedoGastar, caja};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : this);

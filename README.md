@@ -26,6 +26,7 @@ Cada toque del botón es una ejecución de Claude (cuenta en el uso de la suscri
 ## Asesor
 
 Responde con lo que pasa hoy, sin pronósticos (lógica en `public/calc.js`: `asesor` y `puedoGastar`):
+- **Plata real para variables:** lo menor entre lo que queda del presupuesto de variables y la plata libre de hoy. Plata libre de cada uno = sus cuentas y efectivo − lo que toca pagar de sus tarjetas (columna «Próximo pago» de la pestaña Saldos + compras posteriores) − su parte de la tarjeta familiar (según el % de la hoja de presupuesto) − pagos de la casa que le faltan − sus fijos y ahorros que faltan − su parte del colchón (fila opcional «Colchón» en la hoja de presupuesto). Para la familia se suma la de los dos.
 - **¿Puedo gastar…?** Eliges el ítem (p. ej. Fines de semana) y, si quieres, el monto. Responde Sí / Sí, si dejan de gastar en otra cosa (y dice en qué) / No, y por qué.
 - **Qué hacer hoy:** pagos de la casa vencidos o por vencer, ítems donde no se debe gastar más, recortes para cubrir lo que se pasó y movimientos por clasificar.
 - Lo **Must** y lo fijo nunca se usan para otra cosa. Lo que ya se pasó se cubre en este orden: Want variable → Need variable → Want fijo → ahorro Want → ahorro Need. Un gasto nuevo sale de su ítem y, si no alcanza, solo de otros Want/Need variables (de ahorros solo si el gasto es Must).

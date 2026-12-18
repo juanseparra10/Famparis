@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const S = {venc: {}, auto: {}, naturaleza: {}, ingresos: 0, ahorros: [], fAse: 'Familia', aseItem: null, aseSec: null, saldos: [], mes: null, meses: [], pres: [], mov: [], items: [], especiales: [], v: null, tab: 'metricas', fMov: 'todos', fCuenta: '', fPres: 'todos', pendiente: false, guardando: 0};
+  const S = {asePlata: null, reparto: null, colchon: 0, venc: {}, auto: {}, naturaleza: {}, ingresos: 0, ahorros: [], fAse: 'Familia', aseItem: null, aseSec: null, saldos: [], mes: null, meses: [], pres: [], mov: [], items: [], especiales: [], v: null, tab: 'metricas', fMov: 'todos', fCuenta: '', fPres: 'todos', pendiente: false, guardando: 0};
   const nf = new Intl.NumberFormat('es-CO', {maximumFractionDigits: 0});
   const pf = new Intl.NumberFormat('es-CO', {minimumFractionDigits: 1, maximumFractionDigits: 1});
   const money = (v) => (v == null || isNaN(v) ? '—' : (v < 0 ? '−' : '') + '$' + nf.format(Math.abs(v)));
@@ -55,7 +55,7 @@
       if (!r.ok) throw new Error(d.error || 'Error');
       vivo(true);
       if (d.unchanged) return;
-      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = d.movimientos; S.saldos = d.saldos || []; S.venc = d.venc || {}; S.auto = d.auto || {}; S.naturaleza = d.naturaleza || {}; S.ingresos = d.ingresos || 0; S.ahorros = d.ahorros || []; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
+      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = d.movimientos; S.saldos = d.saldos || []; S.venc = d.venc || {}; S.auto = d.auto || {}; S.naturaleza = d.naturaleza || {}; S.ingresos = d.ingresos || 0; S.ahorros = d.ahorros || []; S.reparto = d.reparto || null; S.colchon = d.colchon || 0; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
       $('login').hidden = true; $('fam').hidden = false;
       if (document.activeElement && document.activeElement.classList.contains('catsel')) { S.pendiente = true; return; }
       render();
@@ -188,6 +188,47 @@
     Array.from(seg.children).forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === S.fAse ? 'true' : 'false'));
     const X = A.secciones.find((x) => x.seccion === S.fAse);
     S.aseSec = X;
+    const hoy = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
+    const P = Calc.pagos(cons, S.mov, S.venc, hoy, S.mes, S.auto);
+
+    // Plata real disponible para variables (solo tiene sentido para el mes en curso)
+    const C = Calc.caja(cons, S.saldos, P, {naturaleza: S.naturaleza, ahorros: S.ahorros, reparto: S.reparto, colchon: S.colchon, auto: S.auto});
+    const mesActual = S.mes === hoy.slice(0, 7);
+    const persona = X.personal ? C.personas.find((x) => x.persona === X.seccion) : null;
+    const plata = !C.hayDatos || !mesActual ? null : X.personal ? Math.max(0, persona ? persona.libre : 0) : C.familia;
+    const sobre = X.falta > 0 ? 0 : X.libreTotal;
+    const disponible = plata == null ? sobre : Math.min(sobre, plata);
+    S.asePlata = plata;
+    $('asePlataLabel').textContent = X.personal ? 'Puedes gastar hoy en tus variables' : 'Pueden gastar hoy en variables de la familia';
+    $('asePlataBig').textContent = money(disponible);
+    $('asePlataLinea').textContent = !mesActual ? 'Mes cerrado: solo se muestra lo que quedó del presupuesto.'
+      : !C.hayDatos ? 'Sin saldos en la pestaña «Saldos» de la hoja: por ahora solo se usa el presupuesto.'
+      : X.falta > 0 ? 'Lo que se pasó este mes ya se comió el presupuesto de variables.'
+      : plata <= 0 && sobre <= 0 ? 'No queda ni plata libre ni presupuesto de variables: cualquier gasto saldría del próximo mes o de ahorros.'
+      : sobre <= 0 ? 'Hay ' + money(plata) + ' libres en cuentas, pero el presupuesto de variables ya se usó para cubrir lo que se pasó' + (X.huecos.length ? ' (' + X.huecos.slice(0, 2).map((x) => x.item).join(', ') + ')' : '') + '. Si los gastan, sale de compromisos o ahorros.'
+      : plata < sobre ? 'Manda la plata real: el presupuesto deja ' + money(sobre) + ', pero la plata libre hoy es ' + money(plata) + '. Gastar más se pagaría con el sueldo del próximo mes o con ahorros.'
+      : 'Manda el presupuesto: hay ' + money(plata) + ' libres, pero gastar más de ' + money(sobre) + ' se comería compromisos o ahorros.';
+    const faltante = !C.hayDatos || !mesActual ? 0 : (X.personal ? [persona] : C.personas).filter(Boolean).reduce((a, q) => a + Math.max(0, -q.libre), 0);
+    if (faltante > 0) $('asePlataLinea').textContent += ' Ojo: con lo que hay hoy en cuentas faltan ' + money(faltante) + ' para cubrir lo comprometido del mes; eso ya se pagará con el próximo sueldo.';
+    const det = [];
+    if (C.hayDatos && mesActual) {
+      (X.personal ? [persona] : C.personas).filter(Boolean).forEach((q) => {
+        det.push(h('p', 'who', q.persona === 'JS' ? 'Juanse' : q.persona));
+        const ln = (t, v, cls) => { const d = h('div', 'ln' + (cls ? ' ' + cls : '')); d.append(h('span', null, t), h('span', null, money(v))); det.push(d); };
+        ln('Cuentas y efectivo hoy', q.cuentas);
+        if (q.tarjetasPropias) ln('Tarjetas personales por pagar', -q.tarjetasPropias);
+        if (q.parteTc) ln('Su parte de la tarjeta familiar (' + Math.round(q.reparto * 100) + ' %)', -q.parteTc);
+        if (q.pendFamilia) ln('Pagos de la casa que le faltan', -q.pendFamilia);
+        if (q.pendPersonal) ln('Sus fijos y ahorros que faltan', -q.pendPersonal);
+        if (q.colchon) ln('Colchón', -q.colchon);
+        ln('Libre para variables', q.libre, 'tot');
+      });
+      const sinProx = Array.from(new Set([].concat(...C.personas.map((q) => q.sinProximo))));
+      if (sinProx.length) det.push(h('p', 'aviso', 'Falta el «Próximo pago» de ' + sinProx.join(' y ') + ' en la pestaña «Saldos»: por ahora se resta todo lo que se debe. Anótenlo para que la cifra sea exacta.'));
+      det.push(h('p', 'note', 'Un compromiso cuenta como pagado cuando su movimiento está clasificado con ese ítem, o si en la pestaña «Vencimientos» dice quién lo paga en «Se descuenta solo de» (útil para ahorros que se mueven solos a otra cuenta).'));
+      if (!X.personal) det.push(h('p', 'note', 'Es la misma plata de las cuentas de cada uno: lo que gasten en variables de la familia ya no está para sus variables personales.'));
+    }
+    $('asePlataDet').replaceChildren(...det);
 
     // ¿Puedo gastar…?
     const sel = $('aseItem');
@@ -203,8 +244,6 @@
     const accion = (nivel, texto, detalle) => { const r = h('div', 'row n' + nivel); r.appendChild(h('span', 'dot')); const g = h('div', 'grow'); g.appendChild(h('div', null, texto)); if (detalle) g.appendChild(h('div', 't2', detalle)); r.appendChild(g); return r; };
     const acc = [];
     if (!X.personal) {
-      const hoy = new Date(Date.now() - 5 * 3600000).toISOString().slice(0, 10);
-      const P = Calc.pagos(cons, S.mov, S.venc, hoy, S.mes, S.auto);
       // Se ignoran diferencias pequeñas (redondeos, cuotas que cambiaron unos pesos)
       [].concat(...P.pagadores.map((p) => p.items.filter((i) => i.pendiente >= Math.max(20000, i.asignado * 0.05) && (i.estado === 'vencido' || i.estado === 'pronto')).map((i) => Object.assign({quien: p.nombre}, i))))
         .sort((a, b) => a.dias - b.dias)
@@ -238,7 +277,16 @@
     $('aseProt').textContent = money(X.protegido) + ' de ' + X.protegidos + ' compromisos (Must y fijos) quedan apartados y no se usan para otra cosa.';
 
     // Salud
-    $('aseSalud').replaceChildren(...A.salud.consejos.map((c) => { const r = h('div', 'row n' + (c.tipo === 'bien' ? 0 : c.tipo === 'ojo' ? 75 : 50)); r.appendChild(h('span', 'dot')); r.appendChild(h('div', 'grow', c.texto)); return r; }));
+    const consejos = A.salud.consejos.slice();
+    if (!S.colchon && !X.personal) {
+      const gastosFam = cons.filter((c) => c.seccion === 'Familia' && !(S.ahorros || []).includes(c.item)).reduce((a, c) => a + c.presupuesto, 0);
+      const meta = Math.round(gastosFam * 0.1 / 100000) * 100000;
+      const vac = cons.find((c) => c.item === 'Vacaciones');
+      if (meta > 0) consejos.unshift({tipo: 'ojo', texto: 'No tienen colchón. Meta sugerida: ' + money(meta) + ' (≈10 % de los gastos de la familia del mes), aparte del Fondo de Emergencia. ' +
+        (vac && vac.presupuesto ? 'Para armarlo sin apretar más: pasen el ahorro de Vacaciones (' + money(vac.presupuesto) + ') al colchón durante ' + Math.ceil(meta / vac.presupuesto) + ' meses. ' : '') +
+        'Cuando lo tengan, agreguen una fila «Colchón» con ese valor en la hoja de presupuesto y el Asesor lo dejará apartado.'});
+    }
+    $('aseSalud').replaceChildren(...consejos.map((c) => { const r = h('div', 'row n' + (c.tipo === 'bien' ? 0 : c.tipo === 'ojo' ? 75 : 50)); r.appendChild(h('span', 'dot')); r.appendChild(h('div', 'grow', c.texto)); return r; }));
     const sup = A.supuestos;
     $('aseNota').textContent = 'Lo que se pasó se cubre en este orden: Want variable → Need variable → Want fijo → ahorro Want → ahorro Need. Lo Must nunca se toca.' +
       (sup.length ? ' «Fijo o variable» es una propuesta para ' + sup.length + ' ítems; se puede cambiar en la pestaña «Vencimientos» de la hoja, columna «Fijo o variable».' : '');
@@ -247,11 +295,14 @@
   function responder() {
     const X = S.aseSec; if (!X || !S.aseItem) { $('aseRes').replaceChildren(); return; }
     const v = Number($('aseMonto').value);
-    const R = Calc.puedoGastar(X, S.aseItem, v > 0 ? v : null);
+    const R = Calc.puedoGastar(X, S.aseItem, v > 0 ? v : null, S.asePlata);
     const out = []; let nivel = 0; let titulo = '';
     const p = (t) => h('p', null, t);
     if (R.veredicto === 'tope') {
-      if (R.maximo <= 0) {
+      if (R.maximo <= 0 && R.real === 0 && R.maximoPres > 0) {
+        nivel = 100; titulo = 'Hoy no';
+        out.push(p('El presupuesto de ' + R.item + ' aún tiene ' + money(R.propioPres) + ', pero hoy no hay plata libre: todo lo que hay en cuentas ya está comprometido (tarjetas, pagos de la casa, fijos y ahorros). Gastar ahora se pagaría con el sueldo del próximo mes.'));
+      } else if (R.maximo <= 0) {
         nivel = 100; titulo = 'Hoy no';
         out.push(p(X.falta > 0 ? 'Este mes ya se pasaron ' + money(X.falta) + ' que no alcanzan a cubrirse sin tocar compromisos.' : R.item + ' no tiene saldo y no hay de dónde moverlo sin tocar compromisos.'));
         if (!X.falta && X.huecos.length) out.push(p('Lo que quedaba se está usando para cubrir lo que ya se pasó (' + X.huecos.slice(0, 3).map((x) => x.item).join(', ') + (X.huecos.length > 3 ? '…' : '') + '). Miren «Qué hacer hoy».'));
@@ -259,6 +310,7 @@
       else {
         nivel = R.propio > 0 ? 0 : 50; titulo = 'Hasta ' + money(R.propio > 0 ? R.propio : R.maximo);
         out.push(p(R.propio > 0 ? 'Es lo que le queda a ' + R.item + ' sin mover nada ni tocar compromisos.' : R.item + ' ya no tiene saldo propio; eso saldría de otros gastos variables.'));
+        if (R.limita === 'plata' && R.propioPres > R.propio) out.push(p('El presupuesto de ' + R.item + ' dejaría ' + money(R.propioPres) + ', pero la plata libre hoy no alcanza para más.'));
         if (R.propio > 0 && R.maximo > R.propio) out.push(p('Si dejan de gastar en otros gastos variables, hasta ' + money(R.maximo) + '. Escribe cuánto para ver de dónde saldría.'));
       }
     } else if (R.veredicto === 'si') {
@@ -271,9 +323,10 @@
       out.push(p('Así los compromisos fijos quedan intactos.'));
     } else {
       nivel = 100; titulo = 'No';
-      out.push(p(R.motivo === 'deficit' ? 'Este mes ya se pasaron ' + money(X.falta) + ' que no alcanzan a cubrirse sin tocar compromisos. Cualquier gasto nuevo saldría de ellos.'
+      if (R.motivo === 'plata') out.push(p('El presupuesto alcanzaría, pero la plata real no: faltarían ' + money(R.faltaria) + ' que saldrían del sueldo del próximo mes o de ahorros. Lo máximo hoy es ' + money(R.maximo) + '.'));
+      else out.push(p(R.motivo === 'deficit' ? 'Este mes ya se pasaron ' + money(X.falta) + ' que no alcanzan a cubrirse sin tocar compromisos. Cualquier gasto nuevo saldría de ellos.'
         : 'Afectaría los compromisos: faltarían ' + money(R.faltaria) + '. ' + (R.maximo > 0 ? 'Lo máximo hoy es ' + money(R.maximo) + '.' : 'Hoy no hay de dónde sacarlo.')));
-      if (R.motivo !== 'deficit' && X.huecos.length) out.push(p('Lo que quedaba en otros gastos se está usando para cubrir lo que ya se pasó (' + X.huecos.slice(0, 3).map((x) => x.item).join(', ') + (X.huecos.length > 3 ? '…' : '') + '). Miren «Qué hacer hoy».'));
+      if (R.motivo === 'no-alcanza' && X.huecos.length) out.push(p('Lo que quedaba en otros gastos se está usando para cubrir lo que ya se pasó (' + X.huecos.slice(0, 3).map((x) => x.item).join(', ') + (X.huecos.length > 3 ? '…' : '') + '). Miren «Qué hacer hoy».'));
     }
     const t = h('p', 'veredicto n' + nivel, titulo);
     $('aseRes').replaceChildren(t, ...out);
