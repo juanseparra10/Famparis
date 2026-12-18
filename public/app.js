@@ -32,6 +32,7 @@
       if (d.unchanged) return;
       S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = d.movimientos; S.saldos = d.saldos || []; S.venc = d.venc || {}; S.auto = d.auto || {}; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
       $('login').hidden = true; $('fam').hidden = false;
+      revisarSync();
       if (document.activeElement && document.activeElement.classList.contains('catsel')) { S.pendiente = true; return; }
       render();
     } catch (e) {
@@ -47,6 +48,46 @@
     timer = setInterval(() => { if (!document.hidden) cargar(false); }, 5000);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) cargar(false); });
+
+  /* ---------- Actualizar ahora: correo → Sheet → app ---------- */
+  // Dispara la tarea que pasa los movimientos del correo al Sheet y recarga la hoja
+  // con más frecuencia hasta que lleguen las filas nuevas (o pasen unos minutos).
+  const SYNC_MAX = 4 * 60 * 1000;
+  let sync = null; // {hasta, mes, ids, timer}
+  const firmaMov = (m) => [m.fila, m.fecha, m.monto, m.descripcion].join('|');
+  function syncUI(ocupado, txt) {
+    const b = $('btnSync'); b.disabled = ocupado; b.classList.toggle('girando', ocupado);
+    $('btnSyncTxt').textContent = ocupado ? 'Actualizando…' : 'Actualizar ahora';
+    if (txt != null) $('syncEstado').textContent = txt;
+  }
+  function terminarSync(txt) {
+    if (sync) clearInterval(sync.timer);
+    sync = null; syncUI(false, txt);
+  }
+  function revisarSync() {
+    if (!sync) return;
+    if (S.mes !== sync.mes) { terminarSync('Cambiaste de mes; los movimientos nuevos aparecerán solos.'); return; }
+    const nuevos = S.mov.filter((m) => !sync.ids.has(firmaMov(m))).length;
+    if (nuevos) terminarSync(nuevos === 1 ? 'Llegó 1 movimiento nuevo.' : 'Llegaron ' + nuevos + ' movimientos nuevos.');
+    else if (Date.now() > sync.hasta) terminarSync('Listo. No hay movimientos nuevos en el correo por ahora.');
+  }
+  async function actualizarAhora() {
+    if (sync || $('btnSync').disabled) return;
+    syncUI(true, 'Buscando movimientos nuevos en el correo…');
+    let d = {}; let r = null;
+    try {
+      r = await fetch('/api/sincronizar', {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: '{}'});
+      d = await r.json().catch(() => ({}));
+    } catch (e) { r = null; }
+    if (r && r.status === 401) { syncUI(false, ''); mostrarLogin(); return; }
+    S.v = null; await cargar(true); // recargar la hoja en todo caso
+    if (!r) { syncUI(false, 'Sin conexión. Inténtalo de nuevo.'); return; }
+    if (!r.ok) { syncUI(false, (d.mensaje || 'No pude iniciar la sincronización.') + (d.error === 'config' ? ' Recargué la hoja.' : '')); return; }
+    sync = {hasta: Date.now() + SYNC_MAX, mes: S.mes, ids: new Set(S.mov.map(firmaMov))};
+    syncUI(true, 'Sincronizando con el correo… tarda uno o dos minutos.');
+    sync.timer = setInterval(() => { if (sync) { if (Date.now() > sync.hasta) revisarSync(); else cargar(false); } }, 4000);
+  }
+  $('btnSync').addEventListener('click', actualizarAhora);
 
   /* ---------- Login ---------- */
   function mostrarLogin() { $('fam').hidden = true; $('login').hidden = false; $('clave').focus(); }
