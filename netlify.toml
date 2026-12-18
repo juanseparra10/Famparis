@@ -1,6 +1,9 @@
 [build]
   publish = "public"
   functions = "netlify/functions"
+  # Plan gratis: cada publicación a producción gasta 15 de los 300 créditos del mes.
+  # Si el commit solo cambia documentación, pruebas o la versión de Claude, Netlify no publica.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- public netlify lib netlify.toml package.json package-lock.json"
 
 [functions]
   node_bundler = "esbuild"

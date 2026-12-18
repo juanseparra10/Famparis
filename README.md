@@ -25,6 +25,10 @@ node tools/artefacto/build.js     # genera dist/famparis-claude.html para actual
 
 Para que el artefacto quede igual a producción: después de cada cambio, `npm test`, `node tools/artefacto/build.js` y subir `dist/famparis-claude.html` como `index.html` del artefacto.
 
-## Límite de Google Sheets
+## Dónde vive cada cosa
 
-La cuenta de servicio tiene 60 lecturas por minuto, compartidas por todos los que tengan la app abierta. Cada actualización hace 2 lecturas y se guarda 8 segundos; la app pregunta cada 10 segundos (Netlify) o cada 30 (Claude).
+- **GitHub** (este repo): código, documentación (`docs/`) y pruebas.
+- **Claude**: la versión de uso diario (artefacto «Famparis movimientos») y las tareas programadas (movimientos cada hora, reporte del domingo).
+- **Netlify** (plan gratis): solo sirve la app para entrar con clave desde el celular. Ver [docs/netlify-gratis.md](docs/netlify-gratis.md).
+
+Más detalle: [docs/QA.md](docs/QA.md) (pruebas y hallazgos pendientes).

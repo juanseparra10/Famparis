@@ -4,7 +4,7 @@ const L = require('./_lib');
 
 // Google Sheets permite 60 lecturas por minuto a la cuenta de servicio (la comparten todos los que tengan la app abierta).
 // Por eso cada actualización hace 2 lecturas (una por hoja, con batchGet) y se guarda unos segundos para todos.
-const TTL = 8000;
+const TTL = 20000;
 const cache = new Map(); // mes -> {t, payload}
 let mesesCache = {t: 0, v: []};
 const movCache = new Map(); // meses anteriores que necesitan los saldos

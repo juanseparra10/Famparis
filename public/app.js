@@ -23,7 +23,9 @@
      En Netlify usa /api/*. La versión en Claude define window.FAMPARIS_API con la misma forma
      (llamar devuelve {status, ok, data}) y, además, sincronizar() para traer los correos al momento. */
   const API = window.FAMPARIS_API || {
-    sondeoMs: 10000,
+    // Netlify gratis cobra créditos por cada llamada a las funciones: se pregunta cada minuto,
+    // al volver a la pestaña y con «Actualizar ahora». La versión en Claude no gasta créditos de Netlify.
+    sondeoMs: 60000,
     async llamar(ruta, opts) {
       const o = opts || {};
       const qs = o.query ? '?' + new URLSearchParams(o.query).toString() : '';
