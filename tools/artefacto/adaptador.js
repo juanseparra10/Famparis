@@ -78,7 +78,7 @@
         const otros = meses.filter((m) => m >= desde && m !== mes);
         saldos = D.calcularSaldos(base, [].concat(movimientos, ...(await Promise.all(otros.map(movimientosDe)))));
       }
-      const payloadDatos = {presupuesto: D.parsePresupuesto(pres), movimientos, venc: D.parseVencimientos(venc), auto: D.parseAuto(venc), naturaleza: D.parseNaturaleza(venc), ingresos: D.parseIngresos(pres), reparto: D.parseReparto(pres), colchon: D.parseColchon(pres), saldos};
+      const payloadDatos = {presupuesto: D.parsePresupuesto(pres), movimientos, venc: D.parseVencimientos(venc), auto: D.parseAuto(venc), naturaleza: D.parseNaturaleza(venc, pres), ingresos: D.parseIngresos(pres), reparto: D.parseReparto(pres), colchon: D.parseColchon(pres), saldos};
       cache.set(mes, {t: ahora(), payload: payloadDatos});
       return payloadDatos;
     }

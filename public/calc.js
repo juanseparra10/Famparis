@@ -189,7 +189,7 @@
     return {
       secciones,
       salud: {ingresos, ahorro, must, consejos},
-      supuestos: items.filter((x) => x.origen !== 'hoja').map((x) => ({item: x.item, naturaleza: x.naturaleza, origen: x.origen}))
+      supuestos: items.filter((x) => x.origen !== 'hoja' && x.origen !== 'presupuesto').map((x) => ({item: x.item, naturaleza: x.naturaleza, origen: x.origen}))
     };
   }
 

@@ -18,6 +18,8 @@ const nat = D.parseNaturaleza([['Ítem', 'Día del mes', 'Se descuenta solo de',
 assert.deepStrictEqual(nat.Salud, {valor: 'Fijo', origen: 'hoja'});
 assert.strictEqual(nat.Mercado.origen, 'hoja');
 assert.strictEqual(nat['Epm (1132128)'].origen, 'propuesta');
+const nat2 = D.parseNaturaleza([], [['Epm (1132128)', '-$700.000,00', 'Fijo', 'Must'], ['Salud', '-$200.000,00', 'Variable', 'Need']]);
+assert.deepStrictEqual(nat2['Epm (1132128)'], {valor: 'Fijo', origen: 'presupuesto'}, 'la columna D del presupuesto manda');
 
 // EPM: Paula le pasa $130.000 a Juanse para EPM; Juanse paga $621.895
 const epm = [{item: 'Epm (1132128)', grupo: 'Casa', seccion: 'Familia', presupuesto: 700000, tc: 0, paula: 130000, js: 570000, tipo: 'Must'}];

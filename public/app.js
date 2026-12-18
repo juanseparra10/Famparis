@@ -293,7 +293,7 @@
     $('aseSalud').replaceChildren(...consejos.map((c) => { const r = h('div', 'row n' + (c.tipo === 'bien' ? 0 : c.tipo === 'ojo' ? 75 : 50)); r.appendChild(h('span', 'dot')); r.appendChild(h('div', 'grow', c.texto)); return r; }));
     const sup = A.supuestos;
     $('aseNota').textContent = 'Lo que se pasó se cubre en este orden: Want variable → Need variable → Want fijo → ahorro Want → ahorro Need. Lo Must nunca se toca.' +
-      (sup.length ? ' «Fijo o variable» es una propuesta para ' + sup.length + ' ítems; se puede cambiar en la pestaña «Vencimientos» de la hoja, columna «Fijo o variable».' : '');
+      (sup.length ? ' Falta «Fijo» o «Variable» en la columna D de la hoja de presupuesto para ' + sup.length + ' ítems (' + sup.slice(0, 4).map((x) => x.item).join(', ') + (sup.length > 4 ? '…' : '') + '); mientras tanto se usa una propuesta.' : '');
   }
 
   function responder() {

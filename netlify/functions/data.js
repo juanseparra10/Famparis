@@ -38,7 +38,7 @@ async function cargar(mes, meses) {
     const movs = [].concat(movimientos, ...(await Promise.all(otros.map(movimientosDe))));
     saldos = L.calcularSaldos(base, movs);
   }
-  const payload = {presupuesto: L.parsePresupuesto(pres), movimientos, venc: L.parseVencimientos(venc), auto: L.parseAuto(venc), naturaleza: L.parseNaturaleza(venc), ingresos: L.parseIngresos(pres), reparto: L.parseReparto(pres), colchon: L.parseColchon(pres), saldos};
+  const payload = {presupuesto: L.parsePresupuesto(pres), movimientos, venc: L.parseVencimientos(venc), auto: L.parseAuto(venc), naturaleza: L.parseNaturaleza(venc, pres), ingresos: L.parseIngresos(pres), reparto: L.parseReparto(pres), colchon: L.parseColchon(pres), saldos};
   cache.set(mes, {t: Date.now(), payload});
   return payload;
 }
