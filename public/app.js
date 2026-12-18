@@ -94,26 +94,6 @@
     } catch (e) { $('loginErr').textContent = 'Sin conexión'; }
   });
 
-  /* ---------- Traer movimientos de los correos (tarea de Claude) ---------- */
-  $('btnActualizar').addEventListener('click', async () => {
-    const b = $('btnActualizar'); const est = $('estadoActualizar');
-    b.disabled = true; est.className = 'note'; est.textContent = 'Pidiendo la actualización…';
-    try {
-      const r = await fetch('/api/actualizar', {method: 'POST', credentials: 'same-origin'});
-      if (r.status === 401) { mostrarLogin(); return; }
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d.error || 'No pude pedir la actualización');
-      est.className = 'note ok';
-      est.textContent = '✓ Funcionó: Claude recibió la orden y está leyendo los correos. Los movimientos nuevos aparecen solos en 1 o 2 minutos.';
-      setTimeout(() => { b.disabled = false; }, 120000);
-      return;
-    } catch (e) {
-      est.className = 'note err';
-      est.textContent = '✗ No funcionó: ' + (e && e.message ? e.message : 'sin conexión');
-    }
-    b.disabled = false;
-  });
-
   /* ---------- Render ---------- */
   function render() {
     const cons = Calc.consumo(S.pres, S.mov);
@@ -567,12 +547,12 @@
   let seguimiento = [];
   async function actualizarAhora() {
     const btn = $('btnActualizar'); const est = $('estadoSync');
-    btn.disabled = true; btn.classList.add('girando'); est.textContent = 'Actualizando…';
+    btn.disabled = true; btn.classList.add('girando'); est.className = 'note'; est.textContent = 'Actualizando…';
     try {
       let r = null;
       if (API.sincronizar) r = await API.sincronizar();
       S.v = null; await cargar('duro');
-      if (r && r.mensaje) est.textContent = r.mensaje;
+      if (r && r.mensaje) { est.textContent = (r.ok ? '✓ ' : '✗ ') + r.mensaje; est.className = 'note ' + (r.ok ? 'ok' : 'err'); }
       else est.textContent = $('vivo').classList.contains('off') ? 'No pude leer la hoja. Intenta de nuevo en un momento.' : 'Datos de la hoja recargados. Los correos se pasan solos a la hoja cada hora.';
       if (r && r.seguirMs) {
         // Los correos tardan 1 a 3 minutos en llegar a la hoja: se revisa varias veces seguidas.
