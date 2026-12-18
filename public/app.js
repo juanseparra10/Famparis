@@ -204,12 +204,12 @@
     $('asePlataLinea').textContent = !mesActual ? 'Mes cerrado: solo se muestra lo que quedó del presupuesto.'
       : !C.hayDatos ? 'Sin saldos en la pestaña «Saldos» de la hoja: por ahora solo se usa el presupuesto.'
       : X.falta > 0 ? 'Lo que se pasó este mes ya se comió el presupuesto de variables.'
-      : plata <= 0 && sobre <= 0 ? 'No queda ni plata libre ni presupuesto de variables: cualquier gasto saldría del próximo mes o de ahorros.'
+      : plata <= 0 && sobre <= 0 ? 'Este mes no queda presupuesto para variables.'
       : sobre <= 0 ? 'Hay ' + money(plata) + ' libres en cuentas, pero el presupuesto de variables ya se usó para cubrir lo que se pasó' + (X.huecos.length ? ' (' + X.huecos.slice(0, 2).map((x) => x.item).join(', ') + ')' : '') + '. Si los gastan, sale de compromisos o ahorros.'
-      : plata < sobre ? 'Manda la plata real: el presupuesto deja ' + money(sobre) + ', pero la plata libre hoy es ' + money(plata) + '. Gastar más se pagaría con el sueldo del próximo mes o con ahorros.'
-      : 'Manda el presupuesto: hay ' + money(plata) + ' libres, pero gastar más de ' + money(sobre) + ' se comería compromisos o ahorros.';
+      : plata < sobre ? 'El presupuesto no alcanza: en el papel a los variables les quedan ' + money(sobre) + ', pero la plata libre real es ' + money(plata) + '. La diferencia (' + money(sobre - plata) + ') son deudas de meses anteriores, gastos que no están en el presupuesto o pagos ya hechos que la app no ve. Miren «Cómo se calcula».'
+      : 'Hay ' + money(plata) + ' libres en cuentas, pero el presupuesto de variables deja ' + money(sobre) + '. Gastar más se comería compromisos o ahorros.';
     const faltante = !C.hayDatos || !mesActual ? 0 : (X.personal ? [persona] : C.personas).filter(Boolean).reduce((a, q) => a + Math.max(0, -q.libre), 0);
-    if (faltante > 0) $('asePlataLinea').textContent += ' Ojo: con lo que hay hoy en cuentas faltan ' + money(faltante) + ' para cubrir lo comprometido del mes; eso ya se pagará con el próximo sueldo.';
+    if (faltante > 0) $('asePlataLinea').textContent += ' Ojo: con lo que hay en cuentas faltan ' + money(faltante) + ' para cubrir lo comprometido del mes. Si no son pagos ya hechos sin clasificar, el presupuesto del mes está corto en esa cantidad.';
     const det = [];
     if (C.hayDatos && mesActual) {
       (X.personal ? [persona] : C.personas).filter(Boolean).forEach((q) => {
@@ -301,7 +301,7 @@
     if (R.veredicto === 'tope') {
       if (R.maximo <= 0 && R.real === 0 && R.maximoPres > 0) {
         nivel = 100; titulo = 'Hoy no';
-        out.push(p('El presupuesto de ' + R.item + ' aún tiene ' + money(R.propioPres) + ', pero hoy no hay plata libre: todo lo que hay en cuentas ya está comprometido (tarjetas, pagos de la casa, fijos y ahorros). Gastar ahora se pagaría con el sueldo del próximo mes.'));
+        out.push(p('En el papel a ' + R.item + ' le quedan ' + money(R.propioPres) + ', pero la plata real del mes ya está comprometida (tarjetas, pagos de la casa, fijos y ahorros): el presupuesto no alcanza. Miren arriba «Cómo se calcula».'));
       } else if (R.maximo <= 0) {
         nivel = 100; titulo = 'Hoy no';
         out.push(p(X.falta > 0 ? 'Este mes ya se pasaron ' + money(X.falta) + ' que no alcanzan a cubrirse sin tocar compromisos.' : R.item + ' no tiene saldo y no hay de dónde moverlo sin tocar compromisos.'));
@@ -310,7 +310,7 @@
       else {
         nivel = R.propio > 0 ? 0 : 50; titulo = 'Hasta ' + money(R.propio > 0 ? R.propio : R.maximo);
         out.push(p(R.propio > 0 ? 'Es lo que le queda a ' + R.item + ' sin mover nada ni tocar compromisos.' : R.item + ' ya no tiene saldo propio; eso saldría de otros gastos variables.'));
-        if (R.limita === 'plata' && R.propioPres > R.propio) out.push(p('El presupuesto de ' + R.item + ' dejaría ' + money(R.propioPres) + ', pero la plata libre hoy no alcanza para más.'));
+        if (R.limita === 'plata' && R.propioPres > R.propio) out.push(p('En el papel a ' + R.item + ' le quedan ' + money(R.propioPres) + ', pero la plata real del mes no alcanza para más: el presupuesto está corto.'));
         if (R.propio > 0 && R.maximo > R.propio) out.push(p('Si dejan de gastar en otros gastos variables, hasta ' + money(R.maximo) + '. Escribe cuánto para ver de dónde saldría.'));
       }
     } else if (R.veredicto === 'si') {
@@ -323,7 +323,7 @@
       out.push(p('Así los compromisos fijos quedan intactos.'));
     } else {
       nivel = 100; titulo = 'No';
-      if (R.motivo === 'plata') out.push(p('El presupuesto alcanzaría, pero la plata real no: faltarían ' + money(R.faltaria) + ' que saldrían del sueldo del próximo mes o de ahorros. Lo máximo hoy es ' + money(R.maximo) + '.'));
+      if (R.motivo === 'plata') out.push(p('El presupuesto no alcanza: en el papel sí, pero con la plata real faltarían ' + money(R.faltaria) + '. Lo máximo que se puede gastar hoy es ' + money(R.maximo) + '.'));
       else out.push(p(R.motivo === 'deficit' ? 'Este mes ya se pasaron ' + money(X.falta) + ' que no alcanzan a cubrirse sin tocar compromisos. Cualquier gasto nuevo saldría de ellos.'
         : 'Afectaría los compromisos: faltarían ' + money(R.faltaria) + '. ' + (R.maximo > 0 ? 'Lo máximo hoy es ' + money(R.maximo) + '.' : 'Hoy no hay de dónde sacarlo.')));
       if (R.motivo === 'no-alcanza' && X.huecos.length) out.push(p('Lo que quedaba en otros gastos se está usando para cubrir lo que ya se pasó (' + X.huecos.slice(0, 3).map((x) => x.item).join(', ') + (X.huecos.length > 3 ? '…' : '') + '). Miren «Qué hacer hoy».'));
