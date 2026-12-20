@@ -30,7 +30,7 @@
 .n100 { --c: var(--color-bad); }
 .hero .label { color: var(--color-fg-muted); font-size: 14px; }
 .hero .big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: 56px; line-height: 1.05; letter-spacing: -0.02em; margin: 2px 0 12px; font-variant-numeric: tabular-nums; }
-.hero .pill-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; color: var(--color-fg-muted); font-size: 14px; }
+.hero .pill-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-top: 12px; color: var(--color-fg-muted); font-size: 14px; }
 .bar { height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--color-fg) 10%, transparent); position: relative; overflow: hidden; min-height: 10px; }
 .bar i { display: block; height: 100%; width: var(--w, 0%); background: var(--c, var(--color-ok)); border-radius: inherit; }
 .bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--color-panel); }
@@ -169,7 +169,7 @@ select.dash-select#filtroMes, select.dash-select#filtroCuenta { font: inherit; f
     <div class="card hero" id="saldosHero">
       <p class="label">Posición neta (cuentas menos tarjetas)</p>
       <p class="big" id="sNeto">—</p>
-      <div class="pill-line"><span>Cuentas <b class="num" id="sCuentas">—</b></span><span>Tarjetas <b class="num" id="sTarjetas">—</b></span></div>
+      <div class="pill-line"><span>Cuentas <b class="num" id="sCuentas">—</b></span><span>Tarjetas <b class="num" id="sTarjetas">—</b></span><span id="sAhorrosLinea" hidden>Ahorros <b class="num" id="sAhorros">—</b></span></div>
     </div>
     <div class="list" style="margin-top:12px" id="listaSaldos"></div>
     <p class="note" id="notaSaldos"></p>

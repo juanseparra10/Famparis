@@ -10,7 +10,7 @@ let mesesCache = {t: 0, v: []};
 const movCache = new Map(); // meses anteriores que necesitan los saldos
 
 async function leerMov(mes) {
-  const rangos = [`${mes}!A1:K800`, 'Vencimientos!A1:D60', 'Saldos!A1:F20'];
+  const rangos = [`${mes}!A1:K800`, 'Vencimientos!A1:D60', 'Saldos!A1:F40'];
   try { return await L.leerVarios(L.MOV_ID, rangos); } catch (e) {
     // Si falta una pestaña opcional (Vencimientos o Saldos), batchGet falla completo: se lee por partes.
     return Promise.all([L.leerValores(L.MOV_ID, rangos[0]), L.leerValores(L.MOV_ID, rangos[1]).catch(() => []), L.leerValores(L.MOV_ID, rangos[2]).catch(() => [])]);

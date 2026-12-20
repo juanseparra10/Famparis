@@ -67,7 +67,7 @@
         valores(CFG.BUD_ID, "'" + CFG.BUD_TAB + "'!B1:H140"),
         valores(CFG.MOV_ID, mes + '!A1:K800'),
         valores(CFG.MOV_ID, 'Vencimientos!A1:D60').catch(() => []),
-        valores(CFG.MOV_ID, 'Saldos!A1:F20').catch(() => [])
+        valores(CFG.MOV_ID, 'Saldos!A1:F40').catch(() => [])
       ]);
       const movimientos = D.parseMovimientos(mov);
       movCache.set(mes, {t: ahora(), v: movimientos});

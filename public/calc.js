@@ -240,7 +240,7 @@
     const totalTcFam = tcFamilia.reduce((a, s) => a + (s.porPagar || 0), 0) + pendTc;
     const personas = ['JS', 'Paula'].map((p) => {
       const mias = ss.filter((s) => duenio(s) === p);
-      const cuentas = mias.filter((s) => s.tipo !== 'Tarjeta').reduce((a, s) => a + s.actual, 0);
+      const cuentas = mias.filter((s) => s.tipo === 'Cuenta' || s.tipo === 'Efectivo').reduce((a, s) => a + s.actual, 0);
       const tarjetas = mias.filter((s) => s.tipo === 'Tarjeta');
       const tarjetasPropias = tarjetas.reduce((a, s) => a + (s.porPagar || 0), 0);
       const parteTc = Math.round(totalTcFam * (reparto[p] || 0));
@@ -253,7 +253,7 @@
       return {
         persona: p, cuentas, tarjetasPropias, parteTc, pendFamilia, pendPersonal, colchon: colch, libre,
         sinProximo: tarjetas.concat(tcFamilia).filter((s) => !s.conProximo).map((s) => s.cuenta),
-        reparto: reparto[p] || 0, hayCuentas: mias.some((s) => s.tipo !== 'Tarjeta')
+        reparto: reparto[p] || 0, hayCuentas: mias.some((s) => s.tipo === 'Cuenta' || s.tipo === 'Efectivo')
       };
     });
     return {

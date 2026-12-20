@@ -370,15 +370,18 @@
     const suma = (t) => c.filter((x) => x.tipo === t).reduce((a, x) => a + x.actual, 0);
     $('sCuentas').textContent = money(suma('Cuenta') + suma('Efectivo')); $('sTarjetas').textContent = money(suma('Tarjeta'));
     $('sNeto').textContent = money(suma('Cuenta') + suma('Efectivo') + suma('Tarjeta'));
+    $('sAhorros').textContent = money(suma('Ahorro')); $('sAhorrosLinea').hidden = !c.some((x) => x.tipo === 'Ahorro');
     const fmtF = (f, hh) => new Date(f + 'T00:00:00Z').toLocaleDateString('es-CO', {day: 'numeric', month: 'short', timeZone: 'UTC'}) + (hh ? ' ' + hh : '');
-    lista.replaceChildren(...c.map((x) => {
+    const fila = (x) => {
       const row = h('div', 'row'); const g = h('div', 'grow');
       g.appendChild(h('div', 't1', x.cuenta));
-      g.appendChild(h('div', 't2', 'Saldo del ' + fmtF(x.fecha, x.hora) + ': ' + money(x.base) + (x.movimientos ? ' · ' + x.movimientos + ' mov. después' : '')));
+      g.appendChild(h('div', 't2', x.tipo === 'Ahorro' ? 'Guardado · anotado el ' + fmtF(x.fecha, x.hora) : 'Saldo del ' + fmtF(x.fecha, x.hora) + ': ' + money(x.base) + (x.movimientos ? ' · ' + x.movimientos + ' mov. después' : '')));
       row.appendChild(g);
       row.appendChild(h('div', 'amt num' + (x.actual < 0 ? ' neg' : ''), money(x.actual)));
       return row;
-    }));
+    };
+    const disp = c.filter((x) => x.tipo !== 'Ahorro'); const aho = c.filter((x) => x.tipo === 'Ahorro');
+    lista.replaceChildren(...disp.map(fila), ...(aho.length ? [h('div', 'gh', 'Ahorros guardados (no cuentan como plata disponible) · ' + money(suma('Ahorro'))), ...aho.map(fila)] : []));
     $('notaSaldos').textContent = 'Estimado: saldo que registraste más los movimientos que llegaron después. Si no ves un gasto, el saldo no lo descuenta. Para corregirlo, actualiza la pestaña «Saldos» de la hoja.';
   }
 
