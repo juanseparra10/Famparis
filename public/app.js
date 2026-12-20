@@ -83,6 +83,10 @@
     }
     return movs;
   }
+  /* La app no usa iframes: si aparece uno, es el aviso que pone Netlify. */
+  function revisarAviso() { document.body.classList.toggle('con-aviso', !!document.querySelector('iframe')); }
+  revisarAviso();
+  try { new MutationObserver(revisarAviso).observe(document.body, {childList: true, subtree: true}); } catch (e) { /* navegador viejo: sin ajuste */ }
   function vivo(ok, txt) {
     $('vivo').className = 'vivo' + (ok ? '' : ' off');
     $('vivoTxt').textContent = ok ? 'en vivo' : (txt && txt.length < 60 ? txt : 'sin conexión');
