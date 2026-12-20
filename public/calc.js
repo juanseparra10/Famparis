@@ -291,6 +291,31 @@
   const nf = (typeof Intl !== 'undefined') ? new Intl.NumberFormat('es-CO', {maximumFractionDigits: 0}) : null;
   function fmt(v) { return '$' + (nf ? nf.format(Math.round(v)) : String(Math.round(v))); }
 
-  const api = {consumo, grupos, secciones, pagos, resumen, asesor, puedoGastar, caja, dobles};
+  /* Lo que se descuenta solo cada mes (columna «Se descuenta solo de» de Vencimientos, p. ej. la cuota de Castropol
+     por nómina): si ese pagador no tiene un movimiento real del ítem en el mes, se cuenta como ya pagado con su parte del presupuesto. */
+  function automaticos(pres, movs, auto, mes) {
+    const extra = [];
+    for (const p of pres || []) {
+      const q = (auto || {})[p.item]; if (!q || q === 'tc' || !mes) continue;
+      const monto = p[q] || 0; if (!monto) continue;
+      const ya = movs.some((m) => !m.virtual && m.categoria === p.item && !/davibank|bbva/i.test(String(m.banco || '')) && (m.titular === 'Paula' ? 'paula' : 'js') === q);
+      if (ya) continue;
+      extra.push({fecha: mes + '-01', hora: '', banco: 'Débito automático', titular: q === 'paula' ? 'Paula' : 'Juanse', descripcion: p.item + ' · se descuenta solo cada mes', monto, tipo: 'Débito automático', categoria: p.item, revisar: '', virtual: true});
+    }
+    return movs.concat(extra);
+  }
+  /* Lo que queda del presupuesto, separado: lo apartado para fijos/Must/ahorros por pagar, lo que queda en variables y lo que ya se pasó. */
+  function queda(cons, naturaleza, ahorros) {
+    const nat = naturaleza || {}; const ah = new Set(ahorros || []);
+    const comp = (c) => c.tipo === 'Must' || (nat[c.item] && nat[c.item].valor === 'Fijo') || ah.has(c.item);
+    const libre = (c) => Math.max(0, c.disponible);
+    return {
+      comprometido: cons.filter(comp).reduce((a, c) => a + libre(c), 0),
+      variables: cons.filter((c) => !comp(c)).reduce((a, c) => a + libre(c), 0),
+      pasado: cons.reduce((a, c) => a + Math.max(0, -c.disponible), 0)
+    };
+  }
+
+  const api = {consumo, grupos, secciones, pagos, resumen, asesor, puedoGastar, caja, dobles, automaticos, queda};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : this);

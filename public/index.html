@@ -181,6 +181,7 @@ select.dash-select#filtroMes, select.dash-select#filtroCuenta { font: inherit; f
       <p class="big" id="heroPct">—</p>
       <div class="bar" id="barTotal" role="img" aria-label="Avance del presupuesto total"></div>
       <div class="pill-line"><span id="heroEstado">—</span><span>Alertas al 50, 75 y 100 %</span></div>
+      <p class="note" id="heroNota" style="margin:10px 0 0"></p>
     </div>
 
     <h2>Por bloque</h2>
@@ -201,6 +202,9 @@ select.dash-select#filtroMes, select.dash-select#filtroCuenta { font: inherit; f
     <h2>Resumen del mes</h2>
     <div class="list">
       <div class="row"><div class="grow">Disponible del presupuesto</div><div class="amt num" id="sDisp">—</div></div>
+      <div class="row"><div class="grow">· Apartado para fijos, Must y ahorros<div class="t2">Pagos que faltan: no es para gastar</div></div><div class="amt num mute" id="sComp">—</div></div>
+      <div class="row"><div class="grow">· Queda en variables</div><div class="amt num" id="sVar">—</div></div>
+      <div class="row"><div class="grow">· Ítems que se pasaron<div class="t2">Hay que cubrirlo con lo que queda en variables</div></div><div class="amt num neg" id="sPasado">—</div></div>
       <div class="row"><div class="grow">Ingresos registrados</div><div class="amt num in" id="sIng">—</div></div>
       <div class="row"><div class="grow">Efectivo retirado<div class="t2">No se cuenta en ningún ítem</div></div><div class="amt num" id="sEfe">—</div></div>
       <div class="row"><div class="grow">Pagos a tarjetas<div class="t2">No suman al gasto: ya cuentan en cada compra</div></div><div class="amt num mute" id="sTar">—</div></div>

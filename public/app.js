@@ -55,7 +55,7 @@
       if (!r.ok) throw new Error(d.error || 'Error');
       vivo(true);
       if (d.unchanged) return;
-      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = aplicarCambios(d.movimientos, d.mes); S.saldos = d.saldos || []; S.venc = d.venc || {}; S.auto = d.auto || {}; S.naturaleza = d.naturaleza || {}; S.ingresos = d.ingresos || 0; S.ahorros = d.ahorros || []; S.reparto = d.reparto || null; S.colchon = d.colchon || 0; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
+      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = Calc.automaticos(d.presupuesto, aplicarCambios(d.movimientos, d.mes), d.auto, d.mes); S.saldos = d.saldos || []; S.venc = d.venc || {}; S.auto = d.auto || {}; S.naturaleza = d.naturaleza || {}; S.ingresos = d.ingresos || 0; S.ahorros = d.ahorros || []; S.reparto = d.reparto || null; S.colchon = d.colchon || 0; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
       $('login').hidden = true; $('fam').hidden = false;
       if (document.activeElement && document.activeElement.classList.contains('catsel')) { S.pendiente = true; return; }
       render();
@@ -143,6 +143,11 @@
     $('heroEstado').textContent = ESTADO[res.nivel];
     $('t50').textContent = res.alertas_50; $('t75').textContent = res.alertas_75; $('t100').textContent = res.alertas_100;
     $('sDisp').textContent = money(res.disponible);
+    const Q = Calc.queda(cons, S.naturaleza, S.ahorros);
+    $('sComp').textContent = money(Q.comprometido); $('sVar').textContent = money(Q.variables); $('sPasado').textContent = money(-Q.pasado);
+    $('heroNota').textContent = Q.pasado > Q.variables
+      ? 'Ojo: de lo que queda, ' + money(Q.comprometido) + ' es para pagos fijos y ahorros que faltan. En variables quedan ' + money(Q.variables) + ', pero los ítems que se pasaron suman ' + money(Q.pasado) + '. Por eso el Asesor dice que no hay para gastar.'
+      : 'De lo que queda, ' + money(Q.comprometido) + ' es para pagos fijos y ahorros que faltan; en variables quedan ' + money(Q.variables) + '.';
     $('sIng').textContent = '+' + money(res.ingresos);
     $('sEfe').textContent = money(res.efectivo);
     $('sTar').textContent = money(res.pago_tarjeta);
@@ -418,7 +423,7 @@
       }
       const row = h('div', 'row'); const g = h('div', 'grow');
       g.appendChild(h('div', 't1', m.descripcion));
-      g.appendChild(catSelect(m, k, gmap));
+      g.appendChild(m.virtual ? h('div', 't2', 'Contado automáticamente como pagado (columna «Se descuenta solo de» en Vencimientos)') : catSelect(m, k, gmap));
       const t2 = h('div', 't2');
       if (S.esDoble && S.esDoble.has(m)) {
         const d = S.dobles.find((x) => x.movimientos.includes(m));
