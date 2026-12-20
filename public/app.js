@@ -371,7 +371,9 @@
       lista.replaceChildren(msg('Aún no hay saldos. Agrégalos en la pestaña «Saldos» de la hoja de movimientos.'));
       $('notaSaldos').textContent = ''; return;
     }
-    const suma = (t) => c.filter((x) => x.tipo === t).reduce((a, x) => a + x.actual, 0);
+    // Tarjeta con «Próximo pago» (compras diferidas): cuenta solo lo que toca pagar ahora, no toda la deuda.
+    const valor = (x) => (x.tipo === 'Tarjeta' && x.conProximo ? -(x.porPagar || 0) : x.actual);
+    const suma = (t) => c.filter((x) => x.tipo === t).reduce((a, x) => a + valor(x), 0);
     $('sCuentas').textContent = money(suma('Cuenta') + suma('Efectivo')); $('sTarjetas').textContent = money(suma('Tarjeta'));
     $('sNeto').textContent = money(suma('Cuenta') + suma('Efectivo') + suma('Tarjeta'));
     $('sAhorros').textContent = money(suma('Ahorro')); $('sAhorrosLinea').hidden = !c.some((x) => x.tipo === 'Ahorro');
@@ -379,9 +381,9 @@
     const fila = (x) => {
       const row = h('div', 'row'); const g = h('div', 'grow');
       g.appendChild(h('div', 't1', x.cuenta));
-      g.appendChild(h('div', 't2', x.tipo === 'Ahorro' ? 'Guardado · anotado el ' + fmtF(x.fecha, x.hora) : 'Saldo del ' + fmtF(x.fecha, x.hora) + ': ' + money(x.base) + (x.movimientos ? ' · ' + x.movimientos + ' mov. después' : '')));
+      g.appendChild(h('div', 't2', x.tipo === 'Ahorro' ? 'Guardado · anotado el ' + fmtF(x.fecha, x.hora) : x.tipo === 'Tarjeta' && x.conProximo ? 'Deuda total ' + money(Math.abs(x.actual)) + ' · aquí cuenta solo la cuota' : 'Saldo del ' + fmtF(x.fecha, x.hora) + ': ' + money(x.base) + (x.movimientos ? ' · ' + x.movimientos + ' mov. después' : '')));
       row.appendChild(g);
-      row.appendChild(h('div', 'amt num' + (x.actual < 0 ? ' neg' : ''), money(x.actual)));
+      row.appendChild(h('div', 'amt num' + (valor(x) < 0 ? ' neg' : ''), money(valor(x))));
       return row;
     };
     const disp = c.filter((x) => x.tipo !== 'Ahorro'); const aho = c.filter((x) => x.tipo === 'Ahorro');
