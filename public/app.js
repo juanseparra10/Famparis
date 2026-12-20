@@ -55,7 +55,7 @@
       if (!r.ok) throw new Error(d.error || 'Error');
       vivo(true);
       if (d.unchanged) return;
-      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = d.movimientos; S.saldos = d.saldos || []; S.venc = d.venc || {}; S.auto = d.auto || {}; S.naturaleza = d.naturaleza || {}; S.ingresos = d.ingresos || 0; S.ahorros = d.ahorros || []; S.reparto = d.reparto || null; S.colchon = d.colchon || 0; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
+      S.mes = d.mes; S.meses = d.meses; S.pres = d.presupuesto; S.mov = aplicarCambios(d.movimientos, d.mes); S.saldos = d.saldos || []; S.venc = d.venc || {}; S.auto = d.auto || {}; S.naturaleza = d.naturaleza || {}; S.ingresos = d.ingresos || 0; S.ahorros = d.ahorros || []; S.reparto = d.reparto || null; S.colchon = d.colchon || 0; S.items = d.items; S.especiales = d.especiales; S.v = d.v;
       $('login').hidden = true; $('fam').hidden = false;
       if (document.activeElement && document.activeElement.classList.contains('catsel')) { S.pendiente = true; return; }
       render();
@@ -65,6 +65,23 @@
       cargando = false;
       if (enCola) { const f = enCola; enCola = null; await cargar(f); }
     }
+  }
+  /* Cambios hechos desde esta pantalla que la hoja aún no devuelve.
+     Netlify guarda la lectura unos segundos y una respuesta en camino puede ser de antes del cambio:
+     sin esto, el ítem elegido o el «✓ está bien» se devolvían solos en pantalla. */
+  const cambios = new Map(); // 'mes|fila' -> {mes, fila, descripcion, categoria, revisar, t}
+  function anotarCambio(m, datos) { cambios.set(S.mes + '|' + m.fila, Object.assign({mes: S.mes, fila: m.fila, descripcion: m.descripcion, t: Date.now()}, datos)); }
+  function aplicarCambios(movs, mes) {
+    for (const [k, c] of cambios) {
+      // Se sostiene 90 s aunque una respuesta ya lo traiga: otra copia del servidor puede seguir con la lectura vieja (caché de 20 s)
+      if (Date.now() - c.t > 90000) { cambios.delete(k); continue; }
+      if (c.mes !== mes) continue;
+      const m = movs.find((x) => x.fila === c.fila && String(x.descripcion).trim() === String(c.descripcion).trim());
+      if (!m) continue;
+      if ('categoria' in c) m.categoria = c.categoria;
+      if ('revisar' in c) m.revisar = c.revisar;
+    }
+    return movs;
   }
   function vivo(ok, txt) {
     $('vivo').className = 'vivo' + (ok ? '' : ' off');
@@ -442,16 +459,18 @@
     const previo = m.categoria || ''; const nuevo = sel.value;
     sel.disabled = true; S.guardando++;
     $('estadoGuardar').textContent = 'Guardando…';
+    anotarCambio(m, {categoria: nuevo, revisar: ''});
     try {
       const r = await API.llamar('categorizar', {body: {mes: S.mes, fila: m.fila, descripcion: m.descripcion, categoria: nuevo}});
       const d = r.data;
-      if (r.status === 401) { sel.value = previo; sel.disabled = false; mostrarLogin(); return; }
+      if (r.status === 401) { cambios.delete(S.mes + '|' + m.fila); sel.value = previo; sel.disabled = false; mostrarLogin(); return; }
       if (!r.ok) throw new Error(d.error || 'No se pudo guardar');
       m.categoria = nuevo; m.revisar = '';
       $('estadoGuardar').textContent = 'Guardado en la hoja.';
       S.pendiente = false; render();
-      cargar(true);
+      S.v = null; cargar('duro'); // pedir la hoja sin caché
     } catch (e) {
+      cambios.delete(S.mes + '|' + m.fila);
       sel.value = previo; sel.disabled = false;
       $('estadoGuardar').textContent = e.message || 'No se pudo guardar el cambio.';
     } finally { S.guardando--; }
@@ -485,14 +504,16 @@
 
   async function confirmar(m, btn) {
     btn.disabled = true; $('estadoGuardar').textContent = 'Guardando…';
+    anotarCambio(m, {categoria: m.categoria, revisar: ''});
     try {
       const r = await API.llamar('categorizar', {body: {mes: S.mes, fila: m.fila, descripcion: m.descripcion, categoria: m.categoria}});
       const d = r.data;
-      if (r.status === 401) { mostrarLogin(); return; }
+      if (r.status === 401) { cambios.delete(S.mes + '|' + m.fila); mostrarLogin(); return; }
       if (!r.ok) throw new Error(d.error || 'No se pudo guardar');
       m.revisar = ''; $('estadoGuardar').textContent = 'Marcado como revisado.';
-      S.pendiente = false; render(); cargar(true);
+      S.pendiente = false; render(); S.v = null; cargar('duro');
     } catch (e) {
+      cambios.delete(S.mes + '|' + m.fila);
       btn.disabled = false; $('estadoGuardar').textContent = e.message || 'No se pudo guardar el cambio.';
     }
   }
