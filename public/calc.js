@@ -193,6 +193,30 @@
     };
   }
 
+  /* ---------- Pagos dobles ----------
+     Un gasto fijo (internet, celulares, cuotas…) que aparece pagado dos o más veces en el mes por casi el mismo valor
+     (±2 %) y por al menos el 60 % de su presupuesto. Ej.: internet cobrado en la tarjeta y además pagado desde la cuenta. */
+  function dobles(cons, movs, naturaleza) {
+    const nat = naturaleza || {}; const out = [];
+    for (const c of cons) {
+      if (!(nat[c.item] && nat[c.item].valor === 'Fijo') || !(c.presupuesto > 0)) continue;
+      const pagos = (movs || []).filter((m) => m.categoria === c.item && !/recibid/i.test(m.tipo || '') && m.monto >= c.presupuesto * 0.6)
+        .sort((a, b) => a.monto - b.monto);
+      const usados = new Set();
+      for (let i = 0; i < pagos.length; i++) {
+        if (usados.has(i)) continue;
+        const grupo = [i];
+        for (let j = i + 1; j < pagos.length; j++) if (!usados.has(j) && Math.abs(pagos[j].monto - pagos[i].monto) <= pagos[i].monto * 0.02) grupo.push(j);
+        if (grupo.length > 1) {
+          grupo.forEach((k) => usados.add(k));
+          const ms = grupo.map((k) => pagos[k]).sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
+          out.push({item: c.item, monto: ms[0].monto, veces: ms.length, demas: ms.slice(1).reduce((a, m) => a + m.monto, 0), movimientos: ms});
+        }
+      }
+    }
+    return out;
+  }
+
   /* ---------- Plata real ----------
      Cuánta plata hay HOY para gastos variables sin tocar compromisos ni el flujo del próximo mes.
      Por persona (los sueldos llegan a fin de mes, así que la plata de hoy debe alcanzar para todo lo pendiente):
@@ -267,6 +291,6 @@
   const nf = (typeof Intl !== 'undefined') ? new Intl.NumberFormat('es-CO', {maximumFractionDigits: 0}) : null;
   function fmt(v) { return '$' + (nf ? nf.format(Math.round(v)) : String(Math.round(v))); }
 
-  const api = {consumo, grupos, secciones, pagos, resumen, asesor, puedoGastar, caja};
+  const api = {consumo, grupos, secciones, pagos, resumen, asesor, puedoGastar, caja, dobles};
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Calc = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -85,6 +85,22 @@ assert.strictEqual(J.libreTotal, 225000);
 assert.strictEqual(Calc.puedoGastar(J, 'Entretenimiento JS', 300000).veredicto, 'no', 'un gasto personal no sale del ahorro');
 assert.ok(A.supuestos.some((s) => s.item === 'Vacaciones'));
 
+// Pagos dobles: Internet cobrado en la tarjeta y pagado desde la cuenta de Paula el mismo mes
+{
+  const P2 = [{item: 'Internet', grupo: 'Casa', seccion: 'Familia', presupuesto: 93648, tipo: 'Must'}, {item: 'Celulares', grupo: 'Casa', seccion: 'Familia', presupuesto: 82100, tipo: 'Must'},
+    {item: 'Mercado', grupo: 'Casa', seccion: 'Familia', presupuesto: 1450000, tipo: 'Must'}];
+  const M2 = [{fecha: '2026-12-05', categoria: 'Internet', monto: 96780, tipo: 'Compra', banco: 'DAVIbank'}, {fecha: '2026-12-17', categoria: 'Internet', monto: 96780, tipo: 'Pago', banco: 'Bancolombia', titular: 'Paula'},
+    {fecha: '2026-12-03', categoria: 'Celulares', monto: 44900, tipo: 'Compra'}, {fecha: '2026-12-26', categoria: 'Celulares', monto: 35300, tipo: 'Compra'},
+    {fecha: '2026-12-02', categoria: 'Mercado', monto: 100000, tipo: 'Compra'}, {fecha: '2026-12-09', categoria: 'Mercado', monto: 100000, tipo: 'Compra'}];
+  const NAT = D.parseNaturaleza([], [['Internet', '', 'Fijo'], ['Celulares', '', 'Fijo'], ['Mercado', '', 'Variable']]);
+  const dd = Calc.dobles(Calc.consumo(P2, M2), M2, NAT);
+  assert.strictEqual(dd.length, 1, 'solo Internet: Celulares son dos líneas distintas y Mercado es variable');
+  assert.strictEqual(dd[0].item, 'Internet'); assert.strictEqual(dd[0].veces, 2); assert.strictEqual(dd[0].demas, 96780);
+  assert.deepStrictEqual(dd[0].movimientos.map((m) => m.fecha), ['2026-12-05', '2026-12-17']);
+  M2.push({fecha: '2026-12-10', categoria: 'Internet', monto: 96780, tipo: 'Transferencia recibida'});
+  assert.strictEqual(Calc.dobles(Calc.consumo(P2, M2), M2, NAT)[0].veces, 2, 'un reembolso recibido no cuenta como pago');
+}
+
 // Plata real: cuentas − tarjetas por pagar − parte de la tarjeta familiar − pagos de la casa − fijos/ahorros personales
 assert.deepStrictEqual(D.parseReparto([['', '', '', '', '$271', '54%', '46%']]), {Paula: 0.54, JS: 0.46});
 assert.strictEqual(D.parseColchon([['Colchón', '$1.500.000,00']]), 1500000);

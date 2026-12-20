@@ -97,6 +97,7 @@
   /* ---------- Render ---------- */
   function render() {
     const cons = Calc.consumo(S.pres, S.mov);
+    S.dobles = Calc.dobles(cons, S.mov, S.naturaleza); S.esDoble = new Set([].concat(...S.dobles.map((d) => d.movimientos)));
     const grp = Calc.grupos(cons);
     const sec = Calc.secciones(cons);
     const res = Calc.resumen(cons, S.mov, S.especiales);
@@ -254,7 +255,11 @@
         .forEach((i) => acc.push(accion(i.estado === 'vencido' ? 100 : 75, (i.estado === 'vencido' ? 'Paguen ' : 'Paguen pronto ') + i.item + ' (' + i.quien + '): ' + money(i.pendiente) + '.',
           (i.estado === 'vencido' ? 'Venció el día ' + i.dia : 'Vence el día ' + i.dia + (i.dias === 0 ? ' (hoy)' : ' (en ' + i.dias + ' d)')) + '. Si ya lo pagaron, clasifiquen el movimiento con ese ítem.')));
     }
-    X.huecos.forEach((x) => acc.push(x.naturaleza === 'Fijo'
+    const fechaCorta = (f) => Number(f.slice(8, 10)) + ' de ' + new Date(f + 'T00:00:00Z').toLocaleDateString('es-CO', {month: 'short', timeZone: 'UTC'}).replace('.', '');
+    const doblesSec = (S.dobles || []).filter((d) => cons.some((c) => c.item === d.item && c.seccion === X.seccion));
+    doblesSec.forEach((d) => acc.push(accion(100, d.item + ' se pagó ' + (d.veces === 2 ? 'dos' : d.veces) + ' veces este mes: ' + money(d.monto) + (d.veces === 2 ? ' cada vez.' : ' cada una.'),
+      d.movimientos.map((m) => fechaCorta(m.fecha) + ' · ' + [m.banco, m.titular].filter(Boolean).join(' ')).join(' y ') + '. Lo de más (' + money(d.demas) + ') debería quedar como saldo a favor para la próxima factura. Dejen un solo pago automático.')));
+    X.huecos.filter((x) => !doblesSec.some((d) => d.item === x.item)).forEach((x) => acc.push(x.naturaleza === 'Fijo'
       ? accion(75, x.item + ' costó ' + money(x.exceso) + ' más de lo presupuestado.', 'Es un gasto fijo: revisen el plan o suban su presupuesto el próximo mes.')
       : accion(100, 'No gasten más en ' + x.item + ': se pasó ' + money(x.exceso) + '.', money(x.gastado) + ' de ' + money(x.presupuesto) + (x.tipo && x.tipo !== 'Personal' ? ' · ' + x.tipo : ''))));
     X.recortes.forEach((r) => {
@@ -389,6 +394,12 @@
       g.appendChild(h('div', 't1', m.descripcion));
       g.appendChild(catSelect(m, k, gmap));
       const t2 = h('div', 't2');
+      if (S.esDoble && S.esDoble.has(m)) {
+        const d = S.dobles.find((x) => x.movimientos.includes(m));
+        const c = h('span', 'chip doble', '¿Pago doble?');
+        c.title = d.item + ' se pagó ' + d.veces + ' veces este mes por ' + money(d.monto);
+        t2.appendChild(c);
+      }
       if (m.revisar === 'Sí') {
         if (m.categoria) {
           const ok = h('button', 'chip rev ok', 'Revisar · ✓ está bien');
