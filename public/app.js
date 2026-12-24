@@ -285,7 +285,9 @@
     const doblesSec = (S.dobles || []).filter((d) => cons.some((c) => c.item === d.item && c.seccion === X.seccion));
     doblesSec.forEach((d) => acc.push(accion(100, d.item + ' se pagó ' + (d.veces === 2 ? 'dos' : d.veces) + ' veces este mes: ' + money(d.monto) + (d.veces === 2 ? ' cada vez.' : ' cada una.'),
       d.movimientos.map((m) => fechaCorta(m.fecha) + ' · ' + [m.banco, m.titular].filter(Boolean).join(' ')).join(' y ') + '. Lo de más (' + money(d.demas) + ') debería quedar como saldo a favor para la próxima factura. Dejen un solo pago automático.')));
-    X.huecos.filter((x) => !doblesSec.some((d) => d.item === x.item)).forEach((x) => acc.push(x.naturaleza === 'Fijo'
+    X.huecos.filter((x) => !doblesSec.some((d) => d.item === x.item)).forEach((x) => acc.push((S.ahorros || []).includes(x.item)
+      ? accion(75, 'Ahorraron ' + money(x.exceso) + ' más en ' + x.item + ' de lo previsto.', 'Bien guardado, pero esa plata salió de este mes: por eso cuenta como algo que hay que cubrir con lo que queda en variables.')
+      : x.naturaleza === 'Fijo'
       ? accion(75, x.item + ' costó ' + money(x.exceso) + ' más de lo presupuestado.', 'Es un gasto fijo: revisen el plan o suban su presupuesto el próximo mes.')
       : accion(100, 'No gasten más en ' + x.item + ': se pasó ' + money(x.exceso) + '.', money(x.gastado) + ' de ' + money(x.presupuesto) + (x.tipo && x.tipo !== 'Personal' ? ' · ' + x.tipo : ''))));
     X.recortes.forEach((r) => {
