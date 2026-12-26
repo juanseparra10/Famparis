@@ -37,3 +37,12 @@ console.log('ok cajitas');
   assert.deepStrictEqual(Q, {comprometido: 3050000, variables: 0, pasado: 50000});
   console.log('ok automáticos y desglose');
 }
+// Retiro de Deel a la cuenta: baja Deel y sube Bancolombia Paula; si va a un ítem (fondo de inversión), solo baja Deel
+{
+  const base = [{cuenta: 'Bancolombia Paula', saldo: 1000, fecha: '2026-12-20', hora: '08:30', tipo: 'Cuenta'}, {cuenta: 'Deel Paula', saldo: 9000, fecha: '2026-12-20', hora: '08:30', tipo: 'Cuenta'}];
+  const mv = [{fecha: '2026-12-21', hora: '', banco: 'Deel', titular: 'Paula', tipo: 'Retiro recibido', descripcion: 'Retiro Deel a cuenta bancaria', monto: 3500, categoria: 'Interno'},
+    {fecha: '2026-12-22', hora: '0:21', banco: 'Deel', titular: 'Paula', tipo: 'Retiro', descripcion: 'Retiro Deel a fondo de inversión', monto: 2500, categoria: 'Acabados Jaya'}];
+  const r = D.calcularSaldos(base, mv);
+  assert.strictEqual(r[0].actual, 4500); assert.strictEqual(r[1].actual, 3000);
+  console.log('ok retiros de Deel');
+}
